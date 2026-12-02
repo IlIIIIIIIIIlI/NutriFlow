@@ -33,3 +33,9 @@ export function restoreMeal(plan,item){
  if(plan.mealConfig.some(m=>m.id===item.config.id))throw Error('Esta refeição já foi restaurada.');
  const index=Math.min(item.index,plan.meals.length);plan.mealConfig.splice(index,0,item.config);plan.meals.splice(index,0,item.rows);return index;
 }
+
+export function activeMeal(config,date=new Date()){
+ const minute=date.getHours()*60+date.getMinutes();
+ const timed=config.flatMap((m,i)=>/^([01]\d|2[0-3]):[0-5]\d$/.test(m.time||'')?[{i,minute:Number(m.time.slice(0,2))*60+Number(m.time.slice(3))}]:[]).sort((a,b)=>a.minute-b.minute);
+ return timed.filter(m=>m.minute<=minute).at(-1)?.i??timed[0]?.i??-1;
+}

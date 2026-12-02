@@ -1,3 +1,21 @@
+## Matrizes e ajuste de porções
+
+Em Montar Refeições, Minhas matrizes permite criar, editar, duplicar e excluir modelos. No seletor da refeição, Selecionar a partir de matriz permite marcar quais opções entram e escolher acrescentar ou substituir. Os grupos iniciais incluem proteína, carboidrato/cereal, fruta, leguminosa, legume, verdura, vegetal e gordura. Cada alimento recebe um grupo; grupos personalizados ainda não são suportados. Matrizes guardam opções, não porções nem regras de equivalência nutricional, e acompanham o backup JSON. Limite: 100 matrizes.
+
+Sliders e campos numéricos ajustam de 0 a 2000 g e atualizam os totais da refeição e do dia durante a interação. Para ovos e outras unidades, edite o alimento e informe o peso comestível de uma unidade: dois ovos de 50 g correspondem a 100 g. Nenhum peso unitário é presumido. O campo Fixo protege contra o otimizador híbrido; ainda é possível editar manualmente. A soma do dia é automática; o botão Calcular no modo automático/híbrido ajusta porções às metas.
+
+Validação desta atualização: 41 testes de lógica; interface móvel e serviço online ao vivo ainda precisam de conferência. As fotos do histórico não têm garantia de disponibilidade offline. Dados recentes são cache separado e descartável; alimentos revisados no catálogo e nos planos permanecem protegidos.
+
+## Busca e recentes
+
+A aba Alimentos abre a busca online por padrão; Fechar retorna ao catálogo pessoal. O seletor de refeições agora oferece Buscar online / recentes. Revise o produto e confirme os dados para adicioná-lo ao catálogo e retornar à seleção. Os 300 últimos produtos distintos retornados ficam em um histórico separado, preservado entre sessões. Remover um item desse histórico pelo limite não remove alimentos do catálogo nem dos planos. Histórico não é biblioteca: itens incompletos permanecem bloqueados para adição. Fotos remotas podem ficar indisponíveis offline. O histórico é cache descartável e não acompanha a exportação JSON dos planos.
+
+## Atualização: navegação e horários
+
+A navegação agora segue Meu Dia, Montar Refeições, Alimentos e Meus Planos. No Meu Dia, as refeições ficam em coluna com rolagem própria. O lápis de cada refeição permite cadastrar um horário opcional. O destaque acompanha o último horário iniciado (antes do primeiro horário, destaca a primeira refeição); não registra consumo. Horários usam o relógio local e são preservados nos planos e backups. Tocar no banner abre diretamente a seleção múltipla de alimentos.
+
+Matrizes reutilizáveis e sliders incluídos nesta atualização. O Open Food Facts permanece a única fonte online. Validação: testes de horários e regressão da lógica; validação visual móvel pendente.
+
 # NutriFlow 1.3 — refeições personalizáveis
 
 Seis refeições iniciais: Café da manhã, Almoço, Café da tarde, Pré treino, Janta e Ceia. Em **Montar Refeições**, use **+ Adicionar refeição**, o lápis para editar nome/ilustração e a lixeira para remover (com confirmação e opção Desfazer). Cada plano admite de 1 a 12 refeições e mantém sua própria configuração. Os banners usam seis imagens ilustrativas geradas por IA, locais, incluídas no cache offline.
