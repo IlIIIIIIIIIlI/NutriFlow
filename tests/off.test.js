@@ -14,8 +14,25 @@ test('busca por nome usa Search-a-licious com filtro Brasil e paginação',()=>{
 test('código de barras usa consulta direta e preserva zeros',()=>{assert.match(searchUrl('0012345678901'),/product\/0012345678901.json/);assert.throws(()=>searchUrl('a'));});
 test('normalização preserva todos os macros por massa',()=>{const p=normalizeProduct(sample());assert.deepEqual([p.kcal,p.p,p.c,p.f],[380,12,62,8]);assert.deepEqual(p.reasons,[]);assert.ok(p.brazil);});
 test('ausente não vira zero; energia pode vir em kJ',()=>{const a=sample();delete a.nutriments.proteins_100g;assert.equal(toFood(normalizeProduct(a)).p,null);const b=sample();delete b.nutriments['energy-kcal_100g'];b.nutriments['energy-kj_100g']=418.4;assert.ok(Math.abs(normalizeProduct(b).kcal-100)<1e-9);});
-test('volume bloqueado mesmo com campos terminados em 100g',()=>{for(const quantity of ['1L','200 ml','1 litro'])assert.match(normalizeProduct(sample({quantity})).reasons.join(' '),/volume/);});
-test('base desconhecida e porção em ml são bloqueadas',()=>{assert.ok(normalizeProduct(sample({nutrition_data_per:''})).reasons.length);assert.ok(normalizeProduct(sample({nutrition_data_per:'serving',serving_size:'200 ml'})).reasons.length);assert.equal(normalizeProduct(sample({nutrition_data_per:'serving',serving_size:'30 g'})).reasons.length,0);});
+
+test('volume confirmado mantém mL e registros com medidas contraditórias são bloqueados',()=>{
+ const liquid=normalizeProduct(sample({quantity:'1 L',serving_size:'1 copo (200 ml)',serving_quantity:200,serving_quantity_unit:'ml'}));
+ const food=toFood(liquid);
+ assert.equal(food.amountBase,'mL');
+ assert.deepEqual(food.measure,{label:'copo',amount:200,source:'off'});
+ assert.equal(total([{id:food.id,g:50}],[food]).kcal,190);
+ assert.throws(()=>toFood(normalizeProduct(sample({quantity:'500 g',serving_size:'1 copo (200 mL)'}))));
+ assert.throws(()=>toFood(normalizeProduct(sample({quantity:'',nutrition_data_per:''}))));
+});
+test('porções nomeadas usam a contagem do rótulo e pesos simples mantêm a base',()=>{
+ const withServing=(serving_size,serving_quantity)=>toFood(normalizeProduct(sample({serving_size,serving_quantity,serving_quantity_unit:'g'})));
+ assert.equal(withServing('1 egg (48 g)',48).measure.amount,48);
+ assert.equal(withServing('0.5 Unidade (100 g)',100).measure.amount,200);
+ assert.equal(withServing('½ unidade (100 g)',100).measure.amount,200);
+ assert.equal(withServing('3 quadrados (25 g)',25).measure.amount,25/3);
+ assert.equal(withServing('70.0g',70).measure,undefined);
+ assert.equal(withServing('3 quadrados (25 g)',30).measure,undefined);
+});
 test('lactose positiva impede adição mesmo com selo contraditório',()=>{const p=sample({labels_tags:['en:lactose-free']});p.nutriments.lactose_100g=3;const n=normalizeProduct(p);assert.throws(()=>toFood(n));assert.ok(n.lactoseLabel);});
 test('URLs externas e scripts não entram como imagens',()=>{for(const value of ['javascript:alert(1)','https://evil.test/x','https://images.openfoodfacts.org.evil.test/x','https://user@images.openfoodfacts.org/images/products/a.jpg'])assert.equal(safeImage(value),'');});
 test('produto importado faz roundtrip no backup v1',()=>{const f=toFood(normalizeProduct(sample()));const data={version:1,foods:[f],plans:[],current:{id:'a',name:'Teste',goals:defaults,meals:[[],[],[],[]]}};assert.deepEqual(validate(JSON.parse(JSON.stringify(data))),data);assert.ok(validOffMeta(f.off));data.foods[0].off.image='https://evil.test/x';assert.throws(()=>validate(data));});

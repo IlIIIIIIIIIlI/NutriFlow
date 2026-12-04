@@ -1,3 +1,4 @@
+import {baseUnit,preferredMeasure} from './measures.js';
 import {readRecent,rememberRecent} from './recent-foods.js';
 import {createClient} from './off-client.js';
 import {canUseProduct,toFood,productUrl,extraNutrients} from './off-data.js';
@@ -16,12 +17,12 @@ function showTable(food,sourceLink){
  dialog.setAttribute('aria-label','Informação nutricional');
  dialog.className='nutrition-dialog';
  dialog.innerHTML=`<h2>Informação nutricional</h2><p>${esc(food.name)}</p>
-  <table class="nutrition-table"><thead><tr><th scope="col">Nutriente</th><th scope="col">Por 100 g</th></tr></thead>
+  <table class="nutrition-table"><thead><tr><th scope="col">Nutriente</th><th scope="col">Por 100 ${baseUnit(food)}</th></tr></thead>
   <tbody>${[...nutrients,...Object.entries(extraNutrients).map(([key,label])=>[key,label,key==='sodium'?'mg':'g'])].map(([key,label,unit])=>{
    const value=Object.hasOwn(food,key)?food[key]:food.extra?.[key];
    return `<tr><th scope="row">${label}</th><td>${display(unit==='mg'&&value!=null?value*1000:value,unit)}</td></tr>`;
   }).join('')}</tbody></table>
-  <p class="muted">${esc(food.basis)}</p>
+  <p class="muted">${esc(food.basis)}${preferredMeasure(food)?` · 1 ${esc(preferredMeasure(food).label)} ≈ ${fmt(preferredMeasure(food).amount)} ${baseUnit(food)}`:''}</p>
   <p class="muted">${sourceLink?`<a href="${sourceLink}" target="_blank" rel="noopener noreferrer">Fonte: Open Food Facts</a>`:esc(food.source)}</p>
   <form method="dialog"><button autofocus>Fechar</button></form>`;
  document.body.append(dialog);
@@ -29,7 +30,7 @@ function showTable(food,sourceLink){
  dialog.showModal();
 }
 
-export function mountFoodSearch(root,{foods,onAdd,hasFood,context='catalog'}){
+export function mountFoodSearch(root,{foods,onAdd,hasFood,onMeasures=()=>{},context='catalog'}){
  root.innerHTML=`<form class="food-search-form"><label>Buscar alimentos<input type="search" name="query" maxlength="100" placeholder="Ex.: frango, sucrilhos ou código de barras"></label>
   <button class="primary" type="submit">Buscar na web</button>
   <label class="search-country"><input type="checkbox" name="brazil" checked> Produtos vendidos no Brasil</label></form>
@@ -54,12 +55,12 @@ export function mountFoodSearch(root,{foods,onAdd,hasFood,context='catalog'}){
   const existing=hasFood(food.id);
   const addLabel=existing?(context==='meal'?'Na refeição':'No catálogo'):'Adicionar';
   return `<article class="search-product"><strong>${esc(food.name)}</strong>
-    <small class="search-macros">100 g · ${short(food.kcal,'kcal')} · P ${short(food.p,'g')} · C ${short(food.c,'g')} · G ${short(food.f,'g')}${nutrients.some(([k])=>food[k]===null)?' · Tabela parcial':''}</small>
+    <small class="search-macros">100 ${baseUnit(food)} · ${short(food.kcal,'kcal')} · P ${short(food.p,'g')} · C ${short(food.c,'g')} · G ${short(food.f,'g')}${nutrients.some(([k])=>food[k]===null)?' · Tabela parcial':''}</small>
     <div class="actions">
       <button type="button" class="small" data-table="${esc(food.id)}" aria-label="Ver tabela de ${esc(food.name)}">▤ Tabela</button>
       <button type="button" class="small" data-add-food="${esc(food.id)}" ${existing?'disabled':''} aria-label="${addLabel}: ${esc(food.name)}">＋ ${addLabel}</button>
       ${source?`<a class="small search-source" href="${source}" target="_blank" rel="noopener noreferrer" aria-label="Ver fonte de ${esc(food.name)}">↗ Fonte</a>`:''}
-    </div></article>`;
+    </div>${preferredMeasure(food)?`<small>1 ${esc(preferredMeasure(food).label)} ≈ ${fmt(preferredMeasure(food).amount)} ${baseUnit(food)}</small>`:''}</article>`;
  }
 
  function paint(){
@@ -110,9 +111,10 @@ export function mountFoodSearch(root,{foods,onAdd,hasFood,context='catalog'}){
    if(active.signal.aborted||!root.isConnected)return;
    page=requestedPage;
    results=data.products;
+   onMeasures(results);
    try{rememberRecent(localStorage,results);}catch{}
    paint();
-   status.textContent=results.length?`Página ${page} · ${results.length} com dados por 100 g`:'Nenhum produto com dados por 100 g nesta página.';
+   status.textContent=results.length?`Página ${page} · ${results.length} com dados por 100 g ou 100 mL`:'Nenhum produto com dados por 100 g ou 100 mL nesta página.';
    pages.hidden=page===1&&!data.hasNext;
    prev.disabled=page<=1;
    next.disabled=!data.hasNext;

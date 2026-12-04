@@ -6,7 +6,7 @@ O botão **Alimentos → Buscar online** consulta a API do Open Food Facts sem b
 
 1. Busque por nome/marca (pelo menos 2 caracteres) ou código de barras de 8 a 14 dígitos.
 2. Por padrão, a busca por nome filtra produtos vendidos no Brasil. A busca por código é mundial, já que identifica um produto específico.
-3. A lista mostra energia e macros por 100 g. Use **Tabela**, **Adicionar** ou **Fonte** em cada resultado. No editor de refeições, Adicionar inclui o alimento na refeição e salva uma cópia no catálogo. O formulário de edição salva sem caixa de confirmação. Confira o rótulo quando precisar verificar a lactose.
+3. A lista mostra energia e macros por 100 g ou 100 mL. Use **Tabela**, **Adicionar** ou **Fonte** em cada resultado. No editor de refeições, Adicionar inclui o alimento na refeição e salva uma cópia no catálogo. O formulário de edição salva sem caixa de confirmação. Confira o rótulo quando precisar verificar a lactose.
 4. O produto salvo fica em Alimentos e pode ser selecionado em Montar Refeições. Metas e cálculos não são enviados ao Open Food Facts. Não há cadastro ou chave de API no app.
 
 ## Internet e offline
@@ -15,15 +15,15 @@ Buscas e fotos precisam de internet. Os alimentos salvos são persistidos no `lo
 
 Os planos e cálculos com alimentos salvos funcionam offline. Fotos remotas não são incluídas no cache obrigatório: se não carregarem, aparece a ilustração genérica local. A integração não faz download em massa e não envia planos, metas ou quantidades ao serviço. As consultas enviam o termo/código, filtros e identificação do app; conexões externas também expõem ao provedor o IP usual da conexão.
 
-O service worker guarda os novos módulos locais. Versão de cache: `v11-partial-nutrition-1`. Após atualizar/publicar, feche todas as abas/janelas do NutriFlow e reabra para ativar a nova versão. Caminhos locais relativos continuam compatíveis com GitHub Pages em subdiretório. Não é necessário backend.
+O service worker guarda os novos módulos locais. Versão de cache: `v12-source-measures-1`. Após atualizar/publicar, feche todas as abas/janelas do NutriFlow e reabra para ativar a nova versão. Caminhos locais relativos continuam compatíveis com GitHub Pages em subdiretório. Não é necessário backend.
 
 ## Qualidade dos dados
 
 - Dados colaborativos: a presença de um cadastro não confirma exatidão ou ausência de lactose.
-- Tabelas parciais podem ser adicionadas se tiverem pelo menos um valor válido por 100 g. Valores ausentes aparecem como “Não informado”, e os totais afetados mostram o subtotal conhecido. O cálculo automático requer energia, proteínas, carboidratos e gorduras dos alimentos selecionados.
+- Tabelas parciais podem ser adicionadas se tiverem pelo menos um valor válido por 100 g ou 100 mL. Valores ausentes aparecem como “Não informado”, e os totais afetados mostram o subtotal conhecido. O cálculo automático requer energia, proteínas, carboidratos e gorduras dos alimentos selecionados.
 - Energia em kJ, quando disponível sem kcal, é convertida dividindo por 4,184.
-- Produtos detectados como volume (ml/L) ou com base de massa desconhecida ficam bloqueados: o app trabalha em gramas e não conhece a densidade.
-- O sufixo `_100g` da API pode representar 100 ml. Há verificações da unidade/quantidade/porção, mas cadastros incorretos podem exigir revisão.
+- Produtos com base de volume confirmada são calculados em mL. Cadastros com unidade ambígua ou contraditória são bloqueados, sem converter volume em massa.
+- O sufixo `_100g` da API pode representar 100 mL. Há verificações da unidade, quantidade e porção. Uma medida explícita, como “3 quadrados (25 g)”, permite calcular a quantidade por unidade. Um peso ou volume sem nome de medida mantém g ou mL.
 - Lactose informada acima de zero impede importação; selo “sem lactose” não sobrescreve valor contraditório.
 - Produtos entram na condição **como vendidos**, sem conversão para cru. Todos os nutrientes importados são arredondados a duas casas decimais para compatibilidade com o formulário.
 - Limites pessoais existentes permanecem: 300 alimentos, 100 planos e backup de até 2 MB. Backups antigos continuam válidos; os novos preservam metadados OFF.
