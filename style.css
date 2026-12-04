@@ -33,3 +33,15 @@ button:disabled{cursor:not-allowed;opacity:.4}
 .day-meal-scroll{display:flex;flex-direction:column;gap:16px;max-height:62dvh;overflow-y:auto;overscroll-behavior-y:contain;padding:4px 8px 4px 4px;scrollbar-color:var(--accent,#e4cd42) transparent}.day-meal-scroll>.daily-meal{flex-shrink:0}.day-meal-scroll:focus-visible{outline:2px solid #e4cd42;outline-offset:2px}
 
 .portion-slider{grid-column:1/-1}.portion-slider input[type=range]{padding:0;accent-color:var(--yellow)}.portion-slider output{display:block;color:var(--yellow)}@media(max-width:700px){dialog{width:100%;max-width:100%;max-height:100dvh;height:100dvh;margin:0;border-radius:0;padding:20px}}
+
+.matrix-entry,.matrix-slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.matrix-field{border:1px solid var(--line);border-radius:12px;margin:12px 0;padding:10px;min-inline-size:0}
+.matrix-scroll{max-height:55dvh;margin-bottom:10px}
+.matrix-grid{white-space:normal;border-collapse:separate;border-spacing:4px}
+.matrix-grid th,.matrix-grid td{padding:4px;border:0}
+.matrix-grid th{background:#292e1d;border-radius:8px;padding:8px}
+.matrix-grid th[scope=row]{position:sticky;left:0;z-index:1}
+dialog label.matrix-choice{display:grid;place-items:center;text-align:center;min-width:80px;max-width:130px;min-height:105px;overflow-wrap:anywhere;margin:0;padding:6px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.matrix-choice:has(:checked){border-color:var(--yellow);background:#353a23}
+.matrix-choice input{width:22px;min-height:22px;accent-color:var(--yellow)}
+.matrix-choice img{width:34px;height:34px;object-fit:contain}

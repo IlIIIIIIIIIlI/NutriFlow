@@ -3,7 +3,14 @@ import {normalizeProduct,toFood,searchUrl,safeImage,validOffMeta} from '../off-d
 import {createClient} from '../off-client.js';import {validate,defaults} from '../core.js';
 const sample=(more={})=>({code:'7891234567890',product_name_pt:'Aveia',brands:'Teste',nutrition_data_per:'100g',quantity:'500 g',countries_tags:['en:brazil'],nutriments:{'energy-kcal_100g':380,proteins_100g:12,carbohydrates_100g:62,fat_100g:8},image_front_small_url:'https://images.openfoodfacts.org/images/products/789/123/456/7890/front_pt.1.200.jpg',...more});
 const response=data=>({ok:true,status:200,json:async()=>data});
-test('Brasil e paginação são enviados na busca por nome',()=>{const u=new URL(searchUrl('aveia',2));assert.equal(u.searchParams.get('tag_0'),'brazil');assert.equal(u.searchParams.get('page'),'2');assert.equal(u.searchParams.get('search_terms'),'aveia');assert.equal(new URL(searchUrl('aveia',1,false)).searchParams.has('tag_0'),false);});
+test('busca por nome usa Search-a-licious com filtro Brasil e paginação',()=>{
+ const u=new URL(searchUrl('aveia',2));
+ assert.equal(u.hostname,'search.openfoodfacts.org');
+ assert.equal(u.searchParams.get('q'),'"aveia" countries:"en:brazil"');
+ assert.equal(u.searchParams.get('page'),'2');
+ assert.equal(u.searchParams.get('langs'),'pt,en');
+ assert.equal(new URL(searchUrl('aveia',1,false)).searchParams.get('q'),'"aveia"');
+});
 test('código de barras usa consulta direta e preserva zeros',()=>{assert.match(searchUrl('0012345678901'),/product\/0012345678901.json/);assert.throws(()=>searchUrl('a'));});
 test('normalização preserva todos os macros por massa',()=>{const p=normalizeProduct(sample());assert.deepEqual([p.kcal,p.p,p.c,p.f],[380,12,62,8]);assert.deepEqual(p.reasons,[]);assert.ok(p.brazil);});
 test('ausente não vira zero; energia pode vir em kJ',()=>{const a=sample();delete a.nutriments.proteins_100g;assert.ok(normalizeProduct(a).reasons.length);const b=sample();delete b.nutriments['energy-kcal_100g'];b.nutriments['energy-kj_100g']=418.4;assert.ok(Math.abs(normalizeProduct(b).kcal-100)<1e-9);});
@@ -13,9 +20,27 @@ test('lactose positiva impede adição mesmo com selo contraditório',()=>{const
 test('URLs externas e scripts não entram como imagens',()=>{for(const value of ['javascript:alert(1)','https://evil.test/x','https://images.openfoodfacts.org.evil.test/x','https://user@images.openfoodfacts.org/images/products/a.jpg'])assert.equal(safeImage(value),'');});
 test('produto importado faz roundtrip no backup v1',()=>{const f=toFood(normalizeProduct(sample()));const data={version:1,foods:[f],plans:[],current:{id:'a',name:'Teste',goals:defaults,meals:[[],[],[],[]]}};assert.deepEqual(validate(JSON.parse(JSON.stringify(data))),data);assert.ok(validOffMeta(f.off));data.foods[0].off.image='https://evil.test/x';assert.throws(()=>validate(data));});
 test('metadados de foto malformados são rejeitados',()=>{assert.equal(Boolean(validOffMeta({code:'x',image:'',importedAt:'today'})),false);});
-test('consulta usa cache e espaçamento sem requisições extras',async()=>{let calls=0,time=0;const client=createClient({now:()=>time,fetcher:async()=>{calls++;return response({products:[sample()],count:1});}});await client.search('aveia');await client.search('aveia');assert.equal(calls,1);await assert.rejects(client.search('arroz'),/Aguarde/);time=7000;await client.search('arroz');assert.equal(calls,2);});
+test('consulta usa cache e espaçamento sem requisições extras',async()=>{let calls=0,time=0;const client=createClient({now:()=>time,fetcher:async()=>{calls++;return response({hits:[sample()],count:1});}});await client.search('aveia');await client.search('aveia');assert.equal(calls,1);await assert.rejects(client.search('arroz'),/Aguarde/);time=7000;await client.search('arroz');assert.equal(calls,2);});
 test('429 impõe bloqueio sem repetição automática',async()=>{let time=0,calls=0;const c=createClient({now:()=>time,fetcher:async()=>{calls++;return {status:429,ok:false};}});await assert.rejects(c.search('aveia'),/Limite/);time=10000;await assert.rejects(c.search('arroz'),/Aguarde/);assert.equal(calls,1);});
 test('falha de rede é explicada e não transforma resposta em vazio',async()=>{const c=createClient({fetcher:async()=>{throw new TypeError('Failed to fetch');}});await assert.rejects(c.search('aveia'),/conectar/);});
 test('produto não encontrado retorna lista vazia',async()=>{const c=createClient({fetcher:async()=>response({status:0})});assert.equal((await c.search('7891234567890')).products.length,0);});
 test('resposta inválida é rejeitada',async()=>{const c=createClient({fetcher:async()=>response({error:'invalid'})});await assert.rejects(c.search('aveia'),/inesperada/);});
 test('valores fracionários reais respeitam a precisão do formulário',()=>{const p=normalizeProduct(sample());p.c=56.66666666667;p.f=7.66666666667;const f=toFood(p);assert.equal(f.c,56.67);assert.equal(f.f,7.67);});
+
+test('busca por nome abre ficha pelo código sem assumir macros',async()=>{
+ const product=sample();
+ const c=createClient({fetcher:async url=>new URL(url).hostname==='search.openfoodfacts.org'
+  ?response({hits:[{...product,brands:['xx:Nutry'],countries:['en:brazil']}],count:25,page_count:3})
+  :response({status:1,product})});
+ const matches=await c.search('aveia');
+ assert.equal(matches.hasNext,true);
+ const match=matches.products[0];
+ assert.equal(match.pending,true);
+ assert.equal(match.kcal,null);
+ assert.equal(match.brand,'Nutry');
+ assert.equal(match.brazil,true);
+ const detail=(await c.search(match.code)).products[0];
+ assert.equal(detail.code,match.code);
+ assert.equal(detail.pending,undefined);
+ assert.equal(typeof detail.kcal,'number');
+});

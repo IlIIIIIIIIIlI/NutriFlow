@@ -5,8 +5,16 @@ export function validOffMeta(off){return off&&/^\d{8,14}$/.test(off.code)&&typeo
 export function searchUrl(query,page=1,brazil=true){
  const clean=query.trim();if(clean.length<2||clean.length>100)throw Error('Digite de 2 a 100 caracteres.');
  if(/^\d{8,14}$/.test(clean))return `https://world.openfoodfacts.org/api/v2/product/${clean}.json?fields=${encodeURIComponent(OFF_FIELDS)}`;
- const url=new URL('https://world.openfoodfacts.org/cgi/search.pl');
- for(const [key,value] of Object.entries({search_terms:clean,search_simple:1,action:'process',json:1,page_size:12,page:Math.max(1,Math.min(100,page)),fields:OFF_FIELDS,lc:'pt',...(brazil?{tagtype_0:'countries',tag_contains_0:'contains',tag_0:'brazil'}:{})}))url.searchParams.set(key,String(value));return url.href;
+ const url=new URL('https://search.openfoodfacts.org/search');
+ const terms=clean.match(/[\p{L}\p{N}\p{M}]+/gu);
+ if(!terms)throw Error('Digite um nome ou código de barras válido.');
+ const text=terms.map(term=>'"'+term+'"').join(' ');
+ url.search=new URLSearchParams({
+  q:text+(brazil?' countries:"en:brazil"':''),
+  langs:'pt,en',page_size:'12',page:String(Math.max(1,Math.min(100,page))),
+  fields:'code,product_name,product_name_pt,brands,countries,image_front_small_url'
+ });
+ return url.href;
 }
 function number(value,max){return typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=max?value:null;}
 export function normalizeProduct(product){

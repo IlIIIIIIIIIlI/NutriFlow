@@ -11,11 +11,11 @@ O botão **Alimentos → Buscar online** consulta a API do Open Food Facts sem b
 
 ## Internet e offline
 
-Buscas e fotos precisam de internet. Só os alimentos salvos são persistidos no `localStorage`, incluindo cópia dos nutrientes, código, URL de imagem e data de importação. Essa cópia não muda automaticamente quando o serviço altera um produto; você pode revisar manualmente seus valores.
+Buscas e fotos precisam de internet. Os alimentos salvos são persistidos no `localStorage`, incluindo cópia dos nutrientes, código, URL de imagem e data de importação. Essa cópia não muda automaticamente quando o serviço altera um produto; você pode revisar manualmente seus valores.
 
 Os planos e cálculos com alimentos salvos funcionam offline. Fotos remotas não são incluídas no cache obrigatório: se não carregarem, aparece a ilustração genérica local. A integração não faz download em massa e não envia planos, metas ou quantidades ao serviço. As consultas enviam o termo/código, filtros e identificação do app; conexões externas também expõem ao provedor o IP usual da conexão.
 
-O service worker guarda os novos módulos locais. Versão de cache: `v3-online-1`. Após atualizar/publicar, feche todas as abas/janelas do NutriFlow e reabra para ativar a nova versão. Caminhos locais relativos continuam compatíveis com GitHub Pages em subdiretório. Não é necessário backend.
+O service worker guarda os novos módulos locais. Versão de cache: `v8-search-a-licious-1`. Após atualizar/publicar, feche todas as abas/janelas do NutriFlow e reabra para ativar a nova versão. Caminhos locais relativos continuam compatíveis com GitHub Pages em subdiretório. Não é necessário backend.
 
 ## Qualidade dos dados
 
@@ -30,9 +30,9 @@ O service worker guarda os novos módulos locais. Versão de cache: `v3-online-1
 
 ## Conexão e limites
 
-Busca por nome usa o endpoint legado documentado `/cgi/search.pl`; a API v2 de busca estruturada não suporta texto livre. Busca por código usa `/api/v2/product/{code}.json`. A documentação do provedor ainda lista esses caminhos; futuras mudanças podem exigir adaptação.
+Busca por nome ou marca usa Search-a-licious. Abra **Ver tabela nutricional** para carregar a ficha do produto pelo código. Os recentes guardam até 300 resultados e preservam fichas já carregadas. Consultar o código diretamente abre a mesma ficha.
 
-Busca por envio do formulário, não a cada tecla; páginas de 12 produtos. Intervalo mínimo de 6,5 segundos por instância do app. Cache de 20 consultas em memória, com validade de 5 minutos. Após HTTP 429, pausa local de 60 segundos. Tempo máximo de consulta: 15 segundos. Nenhuma repetição automática. Várias abas/usuários na mesma rede podem compartilhar o limite do provedor; falhas de rede/CORS/indisponibilidade são informadas sem apagar planos.
+Busca por envio do formulário, não a cada tecla; páginas de 12 produtos. Intervalo mínimo de 6,5 segundos entre buscas por nome e 650 ms entre fichas por instância do app. Cache de 20 consultas em memória, com validade de 5 minutos. Após HTTP 429, pausa local de 60 segundos. Tempo máximo de consulta: 15 segundos. Nenhuma repetição automática. Várias abas/usuários na mesma rede podem compartilhar o limite do provedor; falhas de rede/CORS/indisponibilidade são informadas sem apagar planos.
 
 O navegador envia `X-User-Agent: NutriFlow/1.2 (origem do site)`; `User-Agent` não é substituído por JavaScript. A conexão CORS com esse cabeçalho funcionou no teste local. Requisições usam `credentials: omit` e não enviam login do usuário.
 
@@ -47,12 +47,12 @@ https://opendatacommons.org/licenses/odbl/1-0/
 https://opendatacommons.org/licenses/dbcl/1-0/
 https://creativecommons.org/licenses/by-sa/3.0/
 
-## Validação feita
+## Validação da integração inicial
 
 25 testes automatizados: cálculos anteriores, URLs de busca, filtros, códigos de barras, macros ausentes, conversão de energia, bloqueio de volume e lactose, validação de metadados/URLs, precisão decimal, compatibilidade de backup, cache, espaçamento, limite 429 e erros de rede/resposta.
 
 Teste real no navegador local: busca “aveia”, filtro Brasil, retorno de 430 resultados informado pelo serviço naquele momento, fotos dos primeiros cartões carregadas, seleção de produto e preenchimento da revisão com nutrientes reais. A contagem é dinâmica. A confirmação de rótulo não foi marcada nem o produto real salvo por esse teste. O fluxo de dados salvos foi validado nos testes de roundtrip. Instalação Android e publicação GitHub Pages não foram executadas nesta atualização.
 
-## Instalação local desta entrega
+## Validação do Search-a-licious
 
-A pasta original não foi alterada nesta sessão devido à restrição de gravação. O pacote externo contém `aplicar_atualizacao.py`, que verifica a versão anterior por hash, salva backup dos arquivos substituídos em uma pasta irmã e aplica apenas os arquivos da atualização. Se os arquivos originais mudaram, ele aborta antes de escrever. `.git`, `.gitattributes`, dados do navegador e outros arquivos não são modificados. Não faz commit, push ou publicação.
+A busca por “sucrilhos” com filtro Brasil foi testada com o cliente novo contra o serviço ao vivo. A ficha do código 7896004011677 retornou energia, proteína, carboidratos e gorduras por 100 g. Também foram verificadas as respostas CORS para uma origem GitHub Pages. Os testes automatizados cobrem a nova rota, a abertura da ficha e a preservação no histórico.
