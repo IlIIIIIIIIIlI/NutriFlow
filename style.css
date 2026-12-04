@@ -108,3 +108,16 @@ nav{display:grid;grid-template-columns:repeat(4,minmax(0,160px));row-gap:2px}
 nav button{width:100%;min-width:0}
 .app-version{grid-column:1/-1;justify-self:end;padding-inline:6px;font-size:11px;line-height:14px;font-variant-numeric:tabular-nums}
 .app-version:empty{display:none}
+
+.matrix-editor-scroll{margin:12px 0;max-height:60dvh}
+.matrix-editor-scroll th[scope=row]{min-width:122px;max-width:160px;vertical-align:top}
+.matrix-editor-scroll th input{font-weight:400;padding:6px}
+.matrix-editor-scroll th small{display:block;margin-top:4px;overflow-wrap:anywhere}
+.matrix-editor-scroll .matrix-reference{white-space:normal;margin-top:4px;padding:4px 6px}
+.matrix-editor-cell{display:grid;place-items:center;gap:4px;min-width:92px;width:100%;min-height:100px;padding:6px;font-size:12px;overflow-wrap:anywhere}
+.matrix-editor-cell img,.matrix-food-list img{width:34px;height:34px;object-fit:contain}
+.matrix-editor-cell small{font-size:11px}
+.matrix-food-list{display:grid;gap:6px;max-height:50dvh;overflow:auto;margin:10px 0}
+.matrix-food-list button{display:flex;align-items:center;gap:8px;text-align:left}
+.matrix-food-list button:disabled{opacity:.5}
+.matrix-subdialog{height:auto;width:min(540px,96vw);max-height:90dvh;margin:auto;border-radius:16px}

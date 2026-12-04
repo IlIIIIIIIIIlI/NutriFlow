@@ -1,8 +1,9 @@
+import {openMatrixEditor} from './matrix-editor.js';
 import './version.js';
 import {createClient} from './off-client.js';
 import {labelInfoFor} from './food-labels.js';
 import {baseUnit,preferredMeasure,validMeasure} from './measures.js';
-import {matrixPresets,matrixRows,validMatrix,applyTemplate,portionGrams} from './templates.js';
+import {matrixRows,matrixNutrients,equivalentAmount,applyTemplate,portionGrams} from './templates.js';
 import {activeMeal,mealTypes,defaultMeals,mealShares,prepIndices,addMeal,removeMeal,restoreMeal,MAX_MEALS} from './meals.js';
 import {icon,mealImage} from './meal-ui.js';
 import {openOnline,mountFoodSearch,foodIndicators} from './off-ui.js';
@@ -170,37 +171,33 @@ function modal(html){$('#dialog').innerHTML=html;$('#dialog').showModal();}
 const closeButton='<button type="button" data-action="close">Cancelar</button>';
 function mealForm(index){const m=index===undefined?{name:'',kind:'afternoon'}:state.current.mealConfig[index];modal(`<form id="mealform" data-index="${index===undefined?'new':index}"><h2>${index===undefined?'Adicionar':'Editar'} refeição</h2><label>Nome da refeição<input name="name" maxlength="60" required value="${esc(m.name)}" placeholder="Ex.: Pós treino"></label><label>Horário (opcional)<input type="time" name="time" value="${esc(m.time||'')}"></label><label>Tipo e ilustração<select name="kind">${mealTypes.map(t=>`<option value="${t.kind}" ${m.kind===t.kind?'selected':''}>${t.name}</option>`).join('')}</select></label><p class="muted">As metas são divididas proporcionalmente entre as refeições. Almoço e Janta entram no preparo conjunto pelo tipo escolhido.</p><div class="actions"><button class="primary">${index===undefined?'Adicionar':'Salvar'} refeição</button>${closeButton}</div></form>`);}
 function editFood(id,external){const f=external||state.foods.find(f=>f.id===id)||{id:uid(),name:'',group:'p',kcal:0,p:0,c:0,f:0,max:200,basis:'Cru / seco ou conforme rótulo',source:'Rótulo informado pelo usuário'};const measure=preferredMeasure(f),base=baseUnit(f);foodDraft=f;modal(`<form id="foodform" data-id="${f.id}"><h2>${id?'Editar':'Novo'} alimento</h2><label>Nome<input name="name" required maxlength="100" value="${esc(f.name)}"></label><label>Categoria<select name="group">${[['p','Proteína'],['c','Carboidrato'],['f','Gordura'],['fruit','Fruta']].map(([v,n])=>`<option value="${v}" ${v===f.group?'selected':''}>${n}</option>`).join('')}</select></label><label>Nome da medida (opcional)<input name="measureLabel" maxlength="60" value="${esc(measure?.label??'')}" placeholder="Ex.: fatia"></label><label>Quantidade por medida (${base})<input type="number" name="measureAmount" min="0.1" max="2000" step="any" value="${measure?.amount??''}"></label><p class="muted">Valores por 100 ${base}. Deixe em branco quando o valor não for informado.</p><div class="fields">${keys.map(k=>`<label>${labels[k]} (${unit(k)})<input name="${k}" type="number" min="0" max="${k==='kcal'?1000:100}" step="0.01" value="${f[k]??''}" placeholder="Não informado"></label>`).join('')}</div><label>Base de pesagem<input name="basis" maxlength="200" required value="${esc(f.basis)}"></label><label>Fonte / marca<input name="source" maxlength="500" required value="${esc(f.source)}"></label><label>Limite automático por refeição (${base})<input name="max" type="number" min="0.1" max="2000" step="0.1" required value="${f.max}"></label><p class="muted">Editar a composição recalcula todos os planos que usam este alimento.</p><div class="actions"><button class="primary">Salvar alimento</button>${closeButton}</div></form>`);}
-function templateList(){modal(`<h2>Minhas matrizes</h2><p>Modelos reutilizáveis. A aplicação seleciona alimentos; ajuste as porções depois.</p><button data-action="newtemplate">Criar matriz</button>${state.templates.map(t=>`<article class="line"><h3>${esc(t.name)}</h3><small>${t.items.length} alimentos</small><div class="actions"><button data-templateapply="${t.id}">Escolher alimentos</button><button data-templateedit="${t.id}">Editar</button><button data-templatecopy="${t.id}">Duplicar</button><button data-templatedelete="${t.id}">Excluir</button></div></article>`).join('')||'<p>Nenhuma matriz cadastrada.</p>'}<button data-action="close">Fechar</button>`);}
-function templateForm(id,preset='blank'){
- const existing=state.templates.find(t=>t.id===id);
- const t=existing||{id:uid(),name:'',items:[],categories:matrixPresets[preset]??[]};
- const rows=matrixRows(t);
- const legacy=existing&&!existing.categories&&(rows.length>5||rows.some(row=>row.ids.length>5));
- const size=legacy?rows.length:5;
- const options=(selected)=>'<option value="">—</option>'+state.foods.map(f=>`<option value="${f.id}" ${selected===f.id?'selected':''}>${esc(f.name)}</option>`).join('');
- modal(`<form id="templateform" data-id="${t.id}" data-legacy="${Boolean(legacy)}"><h2>${existing?'Editar matriz':'Criar matriz'}</h2>
-  <label>Nome da matriz<input name="name" required maxlength="100" value="${esc(t.name)}" placeholder="Ex.: Café da manhã"></label>
-  ${existing?'':`<div class="actions"><button type="button" data-preset="breakfast">Categorias de café da manhã</button><button type="button" data-preset="main">Categorias de almoço / janta</button></div>`}
-  <p class="muted">Dê um nome a cada categoria e escolha seus alimentos no catálogo.</p>
-  ${Array.from({length:size},(_,i)=>{
-   const row=rows[i];
-   return `<fieldset class="matrix-field" data-matrix-row><legend>Linha ${i+1}</legend>
-    <label>Nome da categoria<input name="category" maxlength="60" value="${esc(row?.name||'')}" ${legacy?'readonly':''}></label>
-    <div class="matrix-slots">${Array.from({length:Math.max(5,row?.ids.length??0)},(_,j)=>`<label>Opção ${j+1}<select name="option">${options(row?.ids[j])}</select></label>`).join('')}</div>
-   </fieldset>`;
-  }).join('')}
-  <div class="actions"><button class="primary">Salvar matriz</button>${closeButton}</div></form>`);
+function templateList(){modal(`<h2>Minhas matrizes</h2><p>Modelos reutilizáveis com quantidades equivalentes por categoria.</p><button data-action="newtemplate">Criar matriz</button>${state.templates.map(t=>`<article class="line"><h3>${esc(t.name)}</h3><small>${t.items.length} alimentos</small><div class="actions"><button data-templateapply="${t.id}">Escolher alimentos</button><button data-templateedit="${t.id}">Editar</button><button data-templatecopy="${t.id}">Duplicar</button><button data-templatedelete="${t.id}">Excluir</button></div></article>`).join('')||'<p>Nenhuma matriz cadastrada.</p>'}<button data-action="close">Fechar</button>`);}
+function templateForm(id){
+ const template=state.templates.find(item=>item.id===id)??{id:uid(),name:'',items:[],categories:[]};
+ openMatrixEditor($('#dialog'),{
+  template,foods:state.foods,image,onBack:templateList,
+  onSave(next){
+   const index=state.templates.findIndex(item=>item.id===next.id);
+   if(index<0&&state.templates.length>=100)return 'Limite de 100 matrizes.';
+   if(index<0)state.templates.push(next);
+   else state.templates[index]=next;
+   save();
+   templateList();
+  }
+ });
 }
 function matrixPicker(t){
  const rows=matrixRows(t);
  const columns=Math.max(1,...rows.map(row=>row.ids.length));
  modal(`<form id="applytemplateform" data-id="${t.id}"><h2>${esc(t.name)}</h2>
- <p class="muted">Marque quantos alimentos quiser em cada categoria.</p>
+ <p class="muted">Marque os alimentos para acrescentar. Cada opção recebe sua quantidade equivalente. Se marcar duas opções da mesma linha, as duas entram na refeição.</p>
  <div class="scroll matrix-scroll" tabindex="0" role="region" aria-label="Opções por categoria">
  <table class="matrix-grid"><thead><tr><th scope="col">Categoria</th>${Array.from({length:columns},(_,i)=>`<th scope="col">Opção ${i+1}</th>`).join('')}</tr></thead><tbody>
- ${rows.map(({name,ids},i)=>`<tr><th scope="row">${esc(name)}</th>${Array.from({length:columns},(_,j)=>{
+ ${rows.map(({name,ids,reference},i)=>`<tr><th scope="row">${esc(name)}${reference?`<br><small>${matrixNutrients[reference.nutrient]}</small>`:''}</th>${Array.from({length:columns},(_,j)=>{
   const f=state.foods.find(f=>f.id===ids[j]);
-  return f?`<td><label class="matrix-choice"><input type="checkbox" name="choice-${i}" value="${f.id}" aria-label="${esc(name+': '+f.name)}"><img src="${image(f)}" alt="" loading="lazy" referrerpolicy="no-referrer"><span>${esc(f.name)}</span></label></td>`:'<td>—</td>';
+  if(!f)return '<td>—</td>';
+  const amount=reference?equivalentAmount(reference,f,state.foods):null;
+  return `<td><label class="matrix-choice"><input type="checkbox" name="choice-${i}" value="${f.id}" ${reference&&amount===null?'disabled':''} aria-label="${esc(name+': '+f.name)}"><img src="${image(f)}" alt="" loading="lazy" referrerpolicy="no-referrer"><span>${esc(f.name)}</span>${reference?`<small>${amount===null?'Sem equivalente':fmt(amount)+' '+baseUnit(f)}</small>`:''}</label></td>`;
  }).join('')}</tr>`).join('')}
  </tbody></table></div><button type="reset">Limpar escolhas</button>
  <label>Seleção atual<select name="method"><option value="add">Acrescentar alimentos</option><option value="replace">Substituir alimentos</option></select></label>
@@ -229,14 +226,6 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(d.templateedit){templateForm(d.templateedit);return;}
  if(d.templatecopy){if(state.templates.length>=100)return toast('Limite de 100 matrizes.');const t=structuredClone(state.templates.find(t=>t.id===d.templatecopy));t.id=uid();t.name=(t.name+' (cópia)').slice(0,100);state.templates.push(t);save();templateList();return;}
  if(d.templatedelete){if(confirm('Excluir esta matriz? Refeições já montadas serão preservadas.')){state.templates=state.templates.filter(t=>t.id!==d.templatedelete);save();templateList();}return;}
- if(d.preset){
-  const form=$('#templateform'), oldName=form.elements.name.value;
-  const configured=[...form.querySelectorAll('select')].some(el=>el.value);
-  if(configured&&!confirm('Trocar as categorias e limpar as opções deste rascunho?'))return;
-  templateForm(undefined,d.preset);
-  $('#templateform').elements.name.value=oldName;
-  return;
- }
  if(d.templateapply){matrixPicker(state.templates.find(t=>t.id===d.templateapply));return;}
  const action=d.action;
  if(action==='daytotals'){scope='day';render();$('#meal-editor')?.scrollIntoView({block:'start'});}
@@ -294,30 +283,18 @@ document.addEventListener('change',async e=>{const el=e.target,d=el.dataset;
  if(d.grams||d.max||d.fixed){const r=state.current.meals[meal].find(r=>r.id===(d.grams||d.max||d.fixed));if(d.fixed)r.fixed=el.checked;else{if(!el.checkValidity()||el.value===''){toast('Informe uma quantidade válida, até 2000 na unidade indicada.');render();return;}r[d.grams?'g':'max']=Number(el.value);}report=null;save();render();}
  if(el.id==='importfile'){try{const file=el.files[0];if(!file)return;if(file.size>2000000)throw Error('O arquivo excede 2 MB.');const next=upgradeState(JSON.parse(await file.text()));if(confirm('Importar substituirá os dados atuais, incluindo alimentos e planos. Já exportou seu backup?')){try{localStorage.setItem('nutriflow-v2',JSON.stringify(next));storageBroken=false;}catch{throw Error('Não há espaço para salvar a importação. Os dados atuais foram mantidos.');}state=next;state.templates??=[];meal=0;removedMeal=null;report=null;render();toast('Backup importado.');}}catch(error){toast(error.message);}el.value='';}
 });
-document.addEventListener('submit',e=>{const form=e.target;if(!['goalsform','foodform','planform','mealform','removemealform','templateform','applytemplateform'].includes(form.id))return;e.preventDefault();const data=new FormData(form);
+document.addEventListener('submit',e=>{const form=e.target;if(!['goalsform','foodform','planform','mealform','removemealform','applytemplateform'].includes(form.id))return;e.preventDefault();const data=new FormData(form);
  
- if(form.id==='templateform'){
-  const rows=[...form.querySelectorAll('[data-matrix-row]')].map(row=>({
-   name:row.querySelector('[name=category]').value.trim(),
-   ids:[...row.querySelectorAll('[name=option]')].map(el=>el.value).filter(Boolean)
-  }));
-  const t={id:form.dataset.id,name:String(data.get('name')).trim(),items:rows.flatMap(row=>row.ids.map(id=>({id,group:row.name})))};
-  if(form.dataset.legacy!=='true')t.categories=rows.map(row=>row.name).filter(Boolean);
-  if(!t.name||!validMatrix(t,new Set(state.foods.map(f=>f.id))))return toast('Informe nome e categorias únicas. Selecione pelo menos um alimento, sem repetições na matriz.');
-  const index=state.templates.findIndex(x=>x.id===t.id);
-  if(index<0){
-   if(state.templates.length>=100)return toast('Limite de 100 matrizes.');
-   state.templates.push(t);
-  }else state.templates[index]=t;
-  save();
-  templateList();
-  return;
- }
  if(form.id==='applytemplateform'){
   const t=state.templates.find(t=>t.id===form.dataset.id);
   const ids=[...data].filter(([name])=>name.startsWith('choice-')).map(([,id])=>id).filter(Boolean);
   if(!ids.length)return toast('Escolha pelo menos um alimento.');
-  const items=t.items.filter(item=>ids.includes(item.id));
+  const items=t.items.filter(item=>ids.includes(item.id)).map(item=>{
+   const reference=t.references?.find(rule=>rule.group===item.group);
+   if(!reference)return item;
+   return {...item,amount:equivalentAmount(reference,state.foods.find(food=>food.id===item.id),state.foods)};
+  });
+  if(items.some(item=>item.amount===null))return toast('Uma opção selecionada ficou sem equivalência. Confira a referência da linha.');
   const replace=data.get('method')==='replace';
   state.current.meals[meal]=applyTemplate(state.current.meals[meal],items,state.foods,replace);
  }
