@@ -103,3 +103,8 @@ dialog label.matrix-choice{display:grid;place-items:center;text-align:center;min
 .plan-preview-meal>.line strong{flex-shrink:0}
 .plan-preview-actions{margin-top:14px}
 @media(max-width:430px){.plan-grid{gap:6px}.plan-tile-body{padding:6px}}
+
+nav{display:grid;grid-template-columns:repeat(4,minmax(0,160px));row-gap:2px}
+nav button{width:100%;min-width:0}
+.app-version{grid-column:1/-1;justify-self:end;padding-inline:6px;font-size:11px;line-height:14px;font-variant-numeric:tabular-nums}
+.app-version:empty{display:none}

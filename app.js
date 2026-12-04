@@ -1,3 +1,4 @@
+import './version.js';
 import {createClient} from './off-client.js';
 import {labelInfoFor} from './food-labels.js';
 import {baseUnit,preferredMeasure,validMeasure} from './measures.js';
@@ -337,8 +338,9 @@ document.addEventListener('submit',e=>{const form=e.target;if(!['goalsform','foo
 });
 window.addEventListener('online',()=>$('#network').textContent='Neste dispositivo');window.addEventListener('offline',()=>$('#network').textContent='Offline');
 document.addEventListener('error',e=>{if(e.target.tagName==='IMG'&&!e.target.src.endsWith('/assets/food.svg')){e.target.src='./assets/food.svg';e.target.alt='Imagem indisponível; ilustração genérica';}},true);
+$('#app-version').textContent='v'+globalThis.NUTRIFLOW_VERSION;
 render();if(storageBroken)toast('Dados locais indisponíveis ou inválidos; não serão sobrescritos. Importe um backup válido para recuperar.');
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{if(!sessionStorage.getItem('offline-ready')){toast('NutriFlow pronto para usar offline.');sessionStorage.setItem('offline-ready','1');}}).catch(()=>toast('Modo offline indisponível. Abra por HTTPS ou localhost.'));
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).then(()=>{if(!sessionStorage.getItem('offline-ready')){toast('NutriFlow pronto para usar offline.');sessionStorage.setItem('offline-ready','1');}}).catch(()=>toast('Modo offline indisponível. Abra por HTTPS ou localhost.'));
 
 
 setInterval(()=>{if(view==='day')document.querySelectorAll('.day-meal-scroll .meal-banner').forEach((b,i)=>b.classList.toggle('selected',i===activeMeal(state.current.mealConfig)));},30000);

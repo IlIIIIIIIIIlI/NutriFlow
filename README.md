@@ -81,7 +81,7 @@ Mínimos quadrados por descida coordenada, com pesos não negativos e tetos por 
 
 Após o primeiro acesso completo, aguarde “NutriFlow pronto para usar offline”. O service worker guarda HTML, JS, CSS, manifest e todas as imagens. O escopo e os caminhos são relativos ao subdiretório. Os caches são separados pelo escopo; não remove caches de outros aplicativos. Dados ficam no `localStorage` deste navegador/origem, sem conta ou sincronização. A chave é `nutriflow-v2`; os dados antigos em `nutriflow-v1` são migrados e a chave original é preservada; duas instalações na mesma origem compartilham essa chave. Limpeza de dados do navegador remove planos: use backup JSON. Navegação privada, falta de espaço ou bloqueio de armazenamento podem impedir persistência; o aplicativo mostra aviso. Dados locais inválidos são preservados até a importação de backup válido.
 
-Em uma atualização do código, altere a versão na constante `CACHE` de `sw.js`. Não usa `skipWaiting`: feche todas as abas/janelas do app e reabra para ativar a versão nova com segurança. Alterar somente os arquivos sem versionar o cache pode deixar a versão anterior ativa. O catálogo inicial não substitui automaticamente o catálogo já salvo no dispositivo.
+Em cada versão publicada, atualize o número em `version.js` e em `package.json`. O número abaixo das abas identifica os arquivos carregados pelo app. O service worker usa o mesmo número para o cache. Não usa `skipWaiting`: feche todas as abas/janelas do app e reabra para ativar a versão nova com segurança. Alterar somente os arquivos sem versionar o cache pode deixar a versão anterior ativa. O catálogo inicial não substitui automaticamente o catálogo já salvo no dispositivo.
 
 ## Publicar no GitHub Pages (somente quando desejar)
 
