@@ -76,3 +76,20 @@ test('backup conserva campos ausentes e totais indicam apenas as somas conhecida
  assert.deepEqual(total([{...row,g:0}],[food]),{kcal:0,p:0,c:0,f:0});
  assert.throws(()=>solve([row],[food],defaults),/Complete energia/);
 });
+
+test('porção sem contagem, Nutri-Score, NOVA e alertas sobrevivem à importação',()=>{
+ const raw=sample({serving_size:'30 g',serving_quantity:30,serving_quantity_unit:'g',
+  nova_group:4,nutriscore_grade:'d',nutrient_levels:{sugars:'high',fat:'low',salt:'moderate'},
+  nutrient_levels_tags:['en:fat-in-high-quantity','en:saturated-fat-in-high-quantity']});
+ const baked=toFood(normalizeProduct(raw));
+ assert.deepEqual(baked.labelInfo,{serving:{amount:30,base:'g',text:'30 g'},score:'d',nova:4,high:['sugars','saturated-fat']});
+ assert.equal(baked.measure,undefined);
+ const data={version:1,foods:[baked],plans:[],current:{id:'a',name:'Teste',goals:defaults,meals:[[],[],[],[]]}};
+ assert.deepEqual(validate(JSON.parse(JSON.stringify(data))),data);
+});
+test('indicadores desconhecidos e porções com peso contraditório ficam ausentes',()=>{
+ const raw=sample({serving_size:'3 quadrados (25 g)',serving_quantity:30,serving_quantity_unit:'g',
+  nova_group:0,nutriscore_grade:'unknown',nutrient_levels:{sugars:'moderate'}});
+ assert.deepEqual(normalizeProduct(raw).labelInfo,{});
+ assert.equal(toFood(normalizeProduct(raw)).labelInfo,undefined);
+});

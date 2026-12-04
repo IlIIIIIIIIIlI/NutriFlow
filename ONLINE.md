@@ -15,7 +15,7 @@ Buscas e fotos precisam de internet. Os alimentos salvos são persistidos no `lo
 
 Os planos e cálculos com alimentos salvos funcionam offline. Fotos remotas não são incluídas no cache obrigatório: se não carregarem, aparece a ilustração genérica local. A integração não faz download em massa e não envia planos, metas ou quantidades ao serviço. As consultas enviam o termo/código, filtros e identificação do app; conexões externas também expõem ao provedor o IP usual da conexão.
 
-O service worker guarda os novos módulos locais. Versão de cache: `v12-source-measures-1`. Após atualizar/publicar, feche todas as abas/janelas do NutriFlow e reabra para ativar a nova versão. Caminhos locais relativos continuam compatíveis com GitHub Pages em subdiretório. Não é necessário backend.
+O service worker guarda os novos módulos locais. Versão de cache: `v13-food-indicators-1`. Após atualizar/publicar, feche todas as abas/janelas do NutriFlow e reabra para ativar a nova versão. Caminhos locais relativos continuam compatíveis com GitHub Pages em subdiretório. Não é necessário backend.
 
 ## Qualidade dos dados
 
@@ -56,3 +56,9 @@ Teste real no navegador local: busca “aveia”, filtro Brasil, retorno de 430 
 ## Validação do Search-a-licious
 
 A busca por “sucrilhos” com filtro Brasil foi testada com o cliente novo contra o serviço ao vivo. A ficha do código 7896004011677 retornou energia, proteína, carboidratos e gorduras por 100 g. Também foram verificadas as respostas CORS para uma origem GitHub Pages. Os testes automatizados cobrem a nova rota, a abertura da ficha e a preservação no histórico.
+
+## Porção, Nutri-Score e NOVA
+
+O cartão mostra a porção oficial do cadastro quando o texto ou os campos estruturados fornecem uma quantidade compatível com a base nutricional. A tabela pode mostrar os nutrientes por 100 g ou mL e por porção. O valor por porção é calculado a partir da quantidade indicada pela fonte.
+
+Os ícones coloridos exibem o Nutri-Score (A–E), o grupo NOVA (1–4) e os alertas de altos teores reportados pelo Open Food Facts. NOVA 4 indica ultraprocessado. Os alertas seguem o semáforo nutricional do Open Food Facts e são distintos da rotulagem frontal brasileira. O link “Como ler a porção e os ícones” explica os campos e a ausência de dados.

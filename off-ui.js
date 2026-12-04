@@ -1,3 +1,4 @@
+import {labelInfoFor,highNutrients,novaGroups} from './food-labels.js';
 import {baseUnit,preferredMeasure} from './measures.js';
 import {readRecent,rememberRecent} from './recent-foods.js';
 import {createClient} from './off-client.js';
@@ -12,25 +13,64 @@ const nutrients=[['kcal','Valor energético','kcal'],['c','Carboidratos','g'],['
 const normalized=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 const includes=(s,q)=>normalized(q.trim()).split(/\s+/).every(term=>normalized(s).includes(term));
 
+const iconPaths={
+ serving:'<path d="M3 11h18a9 9 0 0 1-18 0Z"/><path d="M8 19h8M8 4h8m-4-2v6"/>',
+ sugar:'<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z M4 7.5l8 4.5 8-4.5 M12 12v9"/>',
+ fat:'<path d="M12 3c2.5 4 6 8 6 12a6 6 0 0 1-12 0c0-4 3.5-8 6-12Z"/>',
+ salt:'<path d="M8 8h8l2 12H6L8 8Z M9 4h6m-3 0v1"/>',
+ nova:'<path d="m3 8 9-5 9 5-9 5-9-5Z M3 12l9 5 9-5 M3 16l9 5 9-5"/>'
+};
+const foodIcon=name=>`<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name]}</svg>`;
+
+function badge(style,label,visual){
+ return `<span class="food-badge ${style}" title="${esc(label)}"><span aria-hidden="true">${visual}</span><span class="badge-text">${esc(label)}</span></span>`;
+}
+
+export function foodIndicators(food){
+ const {serving,score,nova,high}=labelInfoFor(food);
+ const badges=[];
+ if(serving)badges.push(badge('badge-serving','Porção da fonte: '+fmt(serving.amount)+' '+serving.base+(serving.text?' ('+serving.text+')':''),foodIcon('serving')+' '+fmt(serving.amount)+' '+serving.base));
+ if(score)badges.push(badge('badge-score score-'+score,'Nutri-Score '+score.toUpperCase(),score.toUpperCase()));
+ if(nova)badges.push(badge('badge-nova nova-'+nova,'NOVA '+nova+': '+novaGroups[nova],foodIcon('nova')+' '+nova));
+ for(const key of high??[]){
+  const icon=key==='sugars'?'sugar':key==='salt'?'salt':'fat';
+  const visual=foodIcon(icon)+(key==='saturated-fat'?'<small aria-hidden="true">SAT</small>':'');
+  badges.push(badge('badge-high high-'+key,highNutrients[key],visual));
+ }
+ return badges.length?`<div class="food-indicators" aria-label="Porção e indicadores do alimento">${badges.join('')}</div>`:'';
+}
+
+function explainIndicators(food){
+ const {serving,score,nova,high}=labelInfoFor(food);
+ return `<details class="food-indicator-help"><summary>Como ler a porção e os ícones</summary><ul>
+  ${serving?`<li>${foodIcon('serving')} <strong>Porção da fonte:</strong> ${fmt(serving.amount)} ${serving.base}${serving.text?' · '+esc(serving.text):''}. A coluna por porção usa essa quantidade.</li>`:''}
+  <li><strong>Nutri-Score A–E:</strong> resume o perfil nutricional, do mais favorável ao menos favorável.${score?' Neste cadastro: '+score.toUpperCase()+'.':''}</li>
+  <li><strong>NOVA 1–4:</strong> indica o grau de processamento.${nova?' Neste cadastro: '+novaGroups[nova]+'.':' O grupo 4 indica ultraprocessado.'}</li>
+  <li><strong>Ícones de alerta:</strong> indicam níveis altos segundo o semáforo nutricional do Open Food Facts. São distintos da lupa “alto em” da Anvisa.${high?.length?' Neste cadastro: '+high.map(k=>highNutrients[k]).join(', ')+'.':''}</li>
+ </ul><p>O app exibe os indicadores disponíveis na fonte. Um ícone ausente pode significar que o cadastro não informou esse indicador.</p></details>`;
+}
 function showTable(food,sourceLink){
+ const {serving}=labelInfoFor(food);
  const dialog=document.createElement('dialog');
  dialog.setAttribute('aria-label','Informação nutricional');
  dialog.className='nutrition-dialog';
- dialog.innerHTML=`<h2>Informação nutricional</h2><p>${esc(food.name)}</p>
-  <table class="nutrition-table"><thead><tr><th scope="col">Nutriente</th><th scope="col">Por 100 ${baseUnit(food)}</th></tr></thead>
+ dialog.innerHTML=`<h2>Informação nutricional</h2><p>${esc(food.name)}</p>${foodIndicators(food)}
+  <table class="nutrition-table"><thead><tr><th scope="col">Nutriente</th><th scope="col">Por 100 ${baseUnit(food)}</th>${serving?`<th scope="col">Porção<br>${fmt(serving.amount)} ${serving.base}</th>`:''}</tr></thead>
   <tbody>${[...nutrients,...Object.entries(extraNutrients).map(([key,label])=>[key,label,key==='sodium'?'mg':'g'])].map(([key,label,unit])=>{
    const value=Object.hasOwn(food,key)?food[key]:food.extra?.[key];
-   return `<tr><th scope="row">${label}</th><td>${display(unit==='mg'&&value!=null?value*1000:value,unit)}</td></tr>`;
+   const baseValue=unit==='mg'&&value!=null?value*1000:value;
+   return `<tr><th scope="row">${label}</th><td>${display(baseValue,unit)}</td>${serving?`<td>${display(baseValue==null?null:baseValue*serving.amount/100,unit)}</td>`:''}</tr>`;
   }).join('')}</tbody></table>
   <p class="muted">${esc(food.basis)}${preferredMeasure(food)?` · 1 ${esc(preferredMeasure(food).label)} ≈ ${fmt(preferredMeasure(food).amount)} ${baseUnit(food)}`:''}</p>
   <p class="muted">${sourceLink?`<a href="${sourceLink}" target="_blank" rel="noopener noreferrer">Fonte: Open Food Facts</a>`:esc(food.source)}</p>
+  ${explainIndicators(food)}
   <form method="dialog"><button autofocus>Fechar</button></form>`;
  document.body.append(dialog);
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
  dialog.showModal();
 }
 
-export function mountFoodSearch(root,{foods,onAdd,hasFood,onMeasures=()=>{},context='catalog'}){
+export function mountFoodSearch(root,{foods,onAdd,hasFood,onMetadata=()=>{},context='catalog'}){
  root.innerHTML=`<form class="food-search-form"><label>Buscar alimentos<input type="search" name="query" maxlength="100" placeholder="Ex.: frango, sucrilhos ou código de barras"></label>
   <button class="primary" type="submit">Buscar na web</button>
   <label class="search-country"><input type="checkbox" name="brazil" checked> Produtos vendidos no Brasil</label></form>
@@ -56,6 +96,7 @@ export function mountFoodSearch(root,{foods,onAdd,hasFood,onMeasures=()=>{},cont
   const addLabel=existing?(context==='meal'?'Na refeição':'No catálogo'):'Adicionar';
   return `<article class="search-product"><strong>${esc(food.name)}</strong>
     <small class="search-macros">100 ${baseUnit(food)} · ${short(food.kcal,'kcal')} · P ${short(food.p,'g')} · C ${short(food.c,'g')} · G ${short(food.f,'g')}${nutrients.some(([k])=>food[k]===null)?' · Tabela parcial':''}</small>
+    ${foodIndicators(food)}
     <div class="actions">
       <button type="button" class="small" data-table="${esc(food.id)}" aria-label="Ver tabela de ${esc(food.name)}">▤ Tabela</button>
       <button type="button" class="small" data-add-food="${esc(food.id)}" ${existing?'disabled':''} aria-label="${addLabel}: ${esc(food.name)}">＋ ${addLabel}</button>
@@ -111,7 +152,7 @@ export function mountFoodSearch(root,{foods,onAdd,hasFood,onMeasures=()=>{},cont
    if(active.signal.aborted||!root.isConnected)return;
    page=requestedPage;
    results=data.products;
-   onMeasures(results);
+   onMetadata(results);
    try{rememberRecent(localStorage,results);}catch{}
    paint();
    status.textContent=results.length?`Página ${page} · ${results.length} com dados por 100 g ou 100 mL`:'Nenhum produto com dados por 100 g ou 100 mL nesta página.';

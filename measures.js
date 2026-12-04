@@ -43,15 +43,23 @@ function signalsForServing(product){
  return unitOf(clean(product.serving_quantity_unit))??massOrVolume(product.serving_size)?.base??null;
 }
 
-export function sourceMeasure(product,base){
+export function sourcePortion(product,base){
  if(!base)return null;
- const serving=clean(String(product.serving_size??'').replace(/[½¼¾]/g,c=>({'½':' 1/2 ','¼':' 1/4 ','¾':' 3/4 '}[c])));
- const written=massOrVolume(serving);
+ const text=String(product.serving_size??'').trim().slice(0,120);
+ const written=massOrVolume(text);
  const servingUnit=clean(product.serving_quantity_unit);
  const declared=Number(String(product.serving_quantity??'').replace(',','.'))*(factors[servingUnit]??1);
  const measured=Number.isFinite(declared)&&declared>0&&unitOf(servingUnit)===base?declared:null;
  if(written&&(written.base!==base||(measured!==null&&Math.abs(written.amount-measured)>.11)))return null;
  const amount=measured??written?.amount;
+ return amount>0&&amount<=10000?{amount,base,text}:null;
+}
+
+export function sourceMeasure(product,base){
+ const portion=sourcePortion(product,base);
+ if(!portion)return null;
+ const {amount}=portion;
+ const serving=clean(portion.text.replace(/[½¼¾]/g,c=>({'½':' 1/2 ','¼':' 1/4 ','¾':' 3/4 '}[c])));
  // Recognize only explicit counts and named measures, excluding bare weights such as "70 g".
  const terms=Object.keys(aliases).sort((a,b)=>b.length-a.length).join('|');
  const countPattern=new RegExp('(?:^|[^\\d/.,])([0-9]+(?:\\s*/\\s*[0-9]+|[.,][0-9]+)?)\\s*('+terms+')\\b');

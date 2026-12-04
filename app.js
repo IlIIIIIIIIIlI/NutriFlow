@@ -1,8 +1,9 @@
+import {labelInfoFor} from './food-labels.js';
 import {baseUnit,preferredMeasure,validMeasure} from './measures.js';
 import {matrixPresets,matrixRows,validMatrix,applyTemplate,portionGrams} from './templates.js';
 import {activeMeal,mealTypes,defaultMeals,mealShares,prepIndices,addMeal,removeMeal,restoreMeal,MAX_MEALS} from './meals.js';
 import {icon,mealImage} from './meal-ui.js';
-import {openOnline,mountFoodSearch} from './off-ui.js';
+import {openOnline,mountFoodSearch,foodIndicators} from './off-ui.js';
 import {safeImage,productUrl} from './off-data.js';
 import {foods as seed} from './foods.js';
 import {defaults,keys,total,target,equivalent,solve,suggestDay,hasPartialFood,validate,upgradeState} from './core.js';
@@ -31,7 +32,7 @@ function rowList(rows){return rows.length?rows.map(r=>{const f=state.foods.find(
 function mealBanner(i){const m=state.current.mealConfig[i],share=mealShares(state.current.mealConfig)[i];return `<article class="meal-banner ${(view==='builder'&&meal===i)||(view==='day'&&activeMeal(state.current.mealConfig)===i)?'selected':''}"><img class="meal-photo" src="${mealImage(m.kind)}" alt="" loading="lazy"><button class="meal-open" data-editmeal="${i}" aria-label="Montar ${esc(m.name)}"><span class="meal-symbol">${icon(m.kind)}</span><span class="meal-title"><strong>${esc(m.name)}</strong><small>${m.time?esc(m.time)+' · ':''}${state.current.meals[i].length} alimento(s) · ${fmt(share*100)}% da meta</small></span></button><div class="meal-controls"><button class="icon-button" data-mealsettings="${i}" aria-label="Editar refeição ${esc(m.name)}" title="Editar refeição">${icon('edit')}</button><button class="icon-button remove-meal" data-deletemeal="${i}" aria-label="Remover refeição ${esc(m.name)}" title="Remover refeição" ${state.current.meals.length===1?'disabled':''}>${icon('trash')}</button></div></article>`;}
 function undoMealNotice(){return removedMeal&&removedMeal.planId===state.current.id?`<div class="notice undo-row"><span>Refeição removida do rascunho.</span><button data-action="undomeal">Desfazer</button></div>`:'';}
 function day(){const t=total(allRows(),state.foods);return head('PLANEJAMENTO ALIMENTAR','Seu dia, em equilíbrio.',`${esc(state.current.name)} · ${state.current.meals.length} refeições, no seu ritmo.`,`<button data-action="goals">Editar metas</button>`)+summary(t,state.current.goals)+`<section class="card hero"><div class="row"><div><h2>Prepare uma vez. Organize o dia.</h2><p class="muted">Veja os ingredientes de almoço e janta, respeitando a base de cada alimento.</p></div><button class="primary" data-action="prep" ${prepIndices(state.current).length?'':'disabled'}>Ver preparo</button></div></section>${undoMealNotice()}<div class="day-meal-scroll" tabindex="0" role="region" aria-label="Refeições do dia">${state.current.meals.map((rows,i)=>`<article class="card daily-meal">${mealBanner(i)}${rowList(rows)}<div class="chip">${macros(total(rows,state.foods))}</div></article>`).join('')}</div><footer>Totais planejados, não registro de consumo. Siga a base de cada alimento: cru/seco, parte comestível ou industrializado como vendido. Todos os macros de cada alimento entram na soma.</footer>`;}
-function catalog(){const filtered=state.foods.filter(f=>f.name.toLowerCase().includes(query.toLowerCase())&&(group==='all'||f.group===group));return head('SUA BASE ALIMENTAR','Conheça suas porções.','Composição por 100 g ou 100 mL · referências editáveis',`<div class="actions"><button class="primary" data-action="online">Buscar online</button><button data-action="newfood">Novo alimento</button></div>`)+`<div class="toolbar"><label>Buscar alimento<input id="search" placeholder="Ex.: arroz, frango…" value="${esc(query)}"></label><label>Categoria<select id="group">${[['all','Todos'],['p','Proteínas'],['c','Carboidratos'],['f','Gorduras'],['fruit','Frutas']].map(([v,n])=>`<option value="${v}" ${v===group?'selected':''}>${n}</option>`).join('')}</select></label><button data-action="matrix">Matriz de equivalências</button></div><div class="cards">${filtered.map(f=>`<article class="card"><div class="food"><img src="${image(f)}" alt="${f.off?'Foto do produto':'Ilustração de alimento'}" referrerpolicy="no-referrer" loading="lazy"><div class="desc"><h3>${esc(f.name)}</h3><small>${esc(f.basis)}</small></div></div><div class="chips"><span class="chip">${fmt(f.kcal)} kcal${keys.some(k=>f[k]===null)?' · Tabela parcial':''}</span><span class="chip">P ${fmt(f.p)}</span><span class="chip">C ${fmt(f.c)}</span><span class="chip">G ${fmt(f.f)}</span></div><div class="row"><small>${esc(f.source)}${f.off?`<br><a href="${productUrl(f.off.code)}" target="_blank" rel="noopener">Fonte e créditos da foto</a> · Foto OFF / CC BY-SA 3.0`: ''}</small><button class="small" data-food="${f.id}">Editar</button></div></article>`).join('')}</div><p class="notice">Industrializados: confirme a declaração “sem lactose” e substitua os valores pelo rótulo da sua marca. A proteína vegetal inicial é apenas um exemplo editável.</p>`;}
+function catalog(){const filtered=state.foods.filter(f=>f.name.toLowerCase().includes(query.toLowerCase())&&(group==='all'||f.group===group));return head('SUA BASE ALIMENTAR','Conheça suas porções.','Composição por 100 g ou 100 mL · referências editáveis',`<div class="actions"><button class="primary" data-action="online">Buscar online</button><button data-action="newfood">Novo alimento</button></div>`)+`<div class="toolbar"><label>Buscar alimento<input id="search" placeholder="Ex.: arroz, frango…" value="${esc(query)}"></label><label>Categoria<select id="group">${[['all','Todos'],['p','Proteínas'],['c','Carboidratos'],['f','Gorduras'],['fruit','Frutas']].map(([v,n])=>`<option value="${v}" ${v===group?'selected':''}>${n}</option>`).join('')}</select></label><button data-action="matrix">Matriz de equivalências</button></div><div class="cards">${filtered.map(f=>`<article class="card"><div class="food"><img src="${image(f)}" alt="${f.off?'Foto do produto':'Ilustração de alimento'}" referrerpolicy="no-referrer" loading="lazy"><div class="desc"><h3>${esc(f.name)}</h3><small>${esc(f.basis)}</small></div></div><div class="chips"><span class="chip">${fmt(f.kcal)} kcal${keys.some(k=>f[k]===null)?' · Tabela parcial':''}</span><span class="chip">P ${fmt(f.p)}</span><span class="chip">C ${fmt(f.c)}</span><span class="chip">G ${fmt(f.f)}</span></div>${foodIndicators(f)}<div class="row"><small>${esc(f.source)}${f.off?`<br><a href="${productUrl(f.off.code)}" target="_blank" rel="noopener">Fonte e créditos da foto</a> · Foto OFF / CC BY-SA 3.0`: ''}</small><button class="small" data-food="${f.id}">Editar</button></div></article>`).join('')}</div><p class="notice">Industrializados: confirme a declaração “sem lactose” e substitua os valores pelo rótulo da sua marca. A proteína vegetal inicial é apenas um exemplo editável.</p>`;}
 function quantityFields(row,food){
  const base=baseUnit(food),measure=preferredMeasure(food);
  return `<div class="portion-slider">
@@ -63,14 +64,24 @@ function foodSearchOptions(forMeal){
  return {
   context:forMeal?'meal':'catalog',
   foods:()=>state.foods,
-  onMeasures(products){
+  onMetadata(products){
    let updated=false;
    for(const product of products){
-    if(!validMeasure(product.measure))continue;
     const saved=state.foods.find(f=>f.off?.code===product.code);
-    if(!saved||saved.measure!==undefined||saved.unitGrams!==undefined||baseUnit(saved)!==baseUnit(product))continue;
-    saved.measure=product.measure;
-    updated=true;
+    if(!saved||baseUnit(saved)!==baseUnit(product))continue;
+    if(validMeasure(product.measure)&&saved.measure===undefined&&saved.unitGrams===undefined){
+     saved.measure=product.measure;
+     updated=true;
+    }
+    const incoming=labelInfoFor(product);
+    if(Object.keys(incoming).length){
+     // Refresh known fields from this query while keeping values absent in the search index.
+     const combined={...labelInfoFor(saved),...incoming};
+     if(JSON.stringify(combined)!==JSON.stringify(labelInfoFor(saved))){
+      saved.labelInfo=combined;
+      updated=true;
+     }
+    }
    }
    if(updated){save();render(forMeal);}
   },
@@ -230,7 +241,7 @@ document.addEventListener('submit',e=>{const form=e.target;if(!['goalsform','foo
   const measure={label,amount,source:original?.label===label&&original.amount===amount?original.source:'manual'};
   if(!validMeasure(measure))return toast('Informe o nome da medida e uma quantidade válida.');
   f.measure=measure;
- }else if(original||foodDraft?.measure===null)f.measure=null;if(foodDraft?.id===f.id&&foodDraft.off)f.off=structuredClone(foodDraft.off);if(foodDraft?.id===f.id&&foodDraft.extra)f.extra=structuredClone(foodDraft.extra);if(keys.every(k=>f[k]===null)&&!Object.keys(f.extra??{}).length)return toast('Informe pelo menos um valor nutricional.');if(!f.name)return toast('Informe o nome do alimento.');const n=state.foods.findIndex(x=>x.id===f.id);if(n>=0)state.foods[n]=f;else{if(state.foods.length>=300)return toast('Limite de 300 alimentos.');state.foods.push(f);}}
+ }else if(original||foodDraft?.measure===null)f.measure=null;if(foodDraft?.id===f.id&&foodDraft.off)f.off=structuredClone(foodDraft.off);if(foodDraft?.id===f.id&&foodDraft.labelInfo)f.labelInfo=structuredClone(foodDraft.labelInfo);if(foodDraft?.id===f.id&&foodDraft.extra)f.extra=structuredClone(foodDraft.extra);if(keys.every(k=>f[k]===null)&&!Object.keys(f.extra??{}).length)return toast('Informe pelo menos um valor nutricional.');if(!f.name)return toast('Informe o nome do alimento.');const n=state.foods.findIndex(x=>x.id===f.id);if(n>=0)state.foods[n]=f;else{if(state.foods.length>=300)return toast('Limite de 300 alimentos.');state.foods.push(f);}}
  if(form.id==='planform'){const name=String(data.get('name')).trim();if(!name)return toast('Informe o nome do plano.');const n=state.plans.findIndex(p=>p.id===state.current.id);if(n<0&&state.plans.length>=100)return toast('Limite de 100 planos.');state.current.name=name;const p=structuredClone(state.current);if(n>=0)state.plans[n]=p;else state.plans.push(p);toast('Plano salvo na biblioteca.');}
  report=null;save();$('#dialog').close();render();
  if(form.id==='applytemplateform')$('#meal-search')?.scrollIntoView({block:'start'});

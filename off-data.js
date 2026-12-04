@@ -1,5 +1,6 @@
+import {productLabels,labelInfoFor} from './food-labels.js';
 import {productBase,sourceMeasure,baseUnit,validMeasure} from './measures.js';
-export const OFF_FIELDS='code,product_name,product_name_pt,brands,nutriments,nutrition_data_per,quantity,product_quantity_unit,serving_size,serving_quantity,serving_quantity_unit,labels_tags,countries_tags,image_front_small_url';
+export const OFF_FIELDS='code,product_name,product_name_pt,brands,nutriments,nutrition_data_per,quantity,product_quantity_unit,serving_size,serving_quantity,serving_quantity_unit,labels_tags,nova_group,nutriscore_grade,nutrient_levels,nutrient_levels_tags,countries_tags,image_front_small_url';
 export function safeImage(value){try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='images.openfoodfacts.org'&&u.pathname.startsWith('/images/products/')&&!u.username&&!u.password?u.href:'';}catch{return '';}}
 export const productUrl=code=>`https://world.openfoodfacts.org/product/${code}`;
 export function validOffMeta(off){return off&&/^\d{8,14}$/.test(off.code)&&typeof off.importedAt==='string'&&Number.isFinite(Date.parse(off.importedAt))&&typeof off.image==='string'&&(!off.image||safeImage(off.image)===off.image);}
@@ -31,12 +32,13 @@ export function normalizeProduct(product){
  const lactose=number(n.lactose_100g,100),label=Array.isArray(product.labels_tags)&&product.labels_tags.includes('en:lactose-free');
  if(lactose!==null&&lactose>0)reasons.push('O cadastro informa lactose acima de zero.');
  const countries=Array.isArray(product.countries_tags)?product.countries_tags:[];
- return {code,name,brand,...macros,extra,amountBase,measure,image:safeImage(product.image_front_small_url),reasons,lactoseLabel:label,lactose,brazil:countries.includes('en:brazil')};
+ return {code,name,brand,...macros,extra,amountBase,measure,labelInfo:productLabels(product,amountBase),image:safeImage(product.image_front_small_url),reasons,lactoseLabel:label,lactose,brazil:countries.includes('en:brazil')};
 }
 export function toFood(p,now=new Date().toISOString()){
  if(!canUseProduct(p))throw Error('Revise o cadastro: este produto não pode ser adicionado automaticamente.');
+ const labelInfo=labelInfoFor(p);
  const group=['p','c','f'].reduce((best,k)=>(p[k]??-1)*(k==='f'?9:4)>(p[best]??-1)*(best==='f'?9:4)?k:best,'p');
- return {id:'off-'+p.code,name:(p.name+(p.brand?' · '+p.brand:'')).slice(0,100),group,...Object.fromEntries(['kcal','p','c','f'].map(k=>[k,typeof p[k]==='number'?Math.round(p[k]*100)/100:null])),extra:cleanExtra(p.extra),max:group==='f'?60:300,...((baseUnit(p)==='mL')?{amountBase:'mL'}:{}),...(validMeasure(p.measure)?{measure:p.measure}:{}),basis:'Como vendido, por 100 '+baseUnit(p)+' — conferir rótulo',source:`Open Food Facts · ${p.code} · ODbL/DbCL · ${productUrl(p.code)}`,off:{code:p.code,image:p.image,importedAt:now}};
+ return {id:'off-'+p.code,name:(p.name+(p.brand?' · '+p.brand:'')).slice(0,100),group,...Object.fromEntries(['kcal','p','c','f'].map(k=>[k,typeof p[k]==='number'?Math.round(p[k]*100)/100:null])),extra:cleanExtra(p.extra),...(Object.keys(labelInfo).length?{labelInfo}:{}),max:group==='f'?60:300,...((baseUnit(p)==='mL')?{amountBase:'mL'}:{}),...(validMeasure(p.measure)?{measure:p.measure}:{}),basis:'Como vendido, por 100 '+baseUnit(p)+' — conferir rótulo',source:`Open Food Facts · ${p.code} · ODbL/DbCL · ${productUrl(p.code)}`,off:{code:p.code,image:p.image,importedAt:now}};
 }
 
 
