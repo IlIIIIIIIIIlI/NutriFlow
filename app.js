@@ -129,6 +129,14 @@ function render(keepSearch=false){
  }
  $('#network').textContent=navigator.onLine?'Neste dispositivo':'Offline';
 }
+function ensureCatalogFood(food){
+ const existing=state.foods.find(item=>item.id===food.id);
+ if(existing)return existing;
+ if(state.foods.length>=300){toast('Limite de 300 alimentos.');return null;}
+ state.foods.push(food);
+ return food;
+}
+
 function foodSearchOptions(forMeal){
  return {
   context:forMeal?'meal':'catalog',
@@ -156,9 +164,7 @@ function foodSearchOptions(forMeal){
   },
   hasFood:id=>forMeal?state.current.meals[meal].some(r=>r.id===id):state.foods.some(f=>f.id===id),
   onAdd(food){
-   const existing=state.foods.find(f=>f.id===food.id);
-   if(!existing&&state.foods.length>=300){toast('Limite de 300 alimentos.');return false;}
-   if(!existing)state.foods.push(food);
+   if(!ensureCatalogFood(food))return false;
    if(forMeal)state.current.meals[meal]=applyTemplate(state.current.meals[meal],[{id:food.id}],state.foods);
    report=null;
    save();
@@ -176,6 +182,11 @@ function templateForm(id){
  const template=state.templates.find(item=>item.id===id)??{id:uid(),name:'',items:[],categories:[]};
  openMatrixEditor($('#dialog'),{
   template,foods:state.foods,image,onBack:templateList,
+  onImport(food){
+   const selected=ensureCatalogFood(food);
+   if(selected)save();
+   return selected;
+  },
   onSave(next){
    const index=state.templates.findIndex(item=>item.id===next.id);
    if(index<0&&state.templates.length>=100)return 'Limite de 100 matrizes.';

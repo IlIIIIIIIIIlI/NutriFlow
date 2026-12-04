@@ -1,3 +1,4 @@
+import {mountFoodSearch} from './off-ui.js';
 import {baseUnit,preferredMeasure} from './measures.js';
 import {labelInfoFor} from './food-labels.js';
 import {matrixPresets,matrixRows,matrixNutrients,equivalentAmount,portionGrams,validMatrix} from './templates.js';
@@ -21,7 +22,7 @@ function subdialog(title,body){
  return panel;
 }
 
-export function openMatrixEditor(dialog,{template,foods,image,onSave,onBack}){
+export function openMatrixEditor(dialog,{template,foods,image,onSave,onBack,onImport}){
  const original=matrixRows(template);
  const legacy=!template.categories&&(original.length>5||original.some(row=>row.ids.length>5));
  let rows=Array.from({length:legacy?original.length:5},(_,index)=>{
@@ -91,18 +92,12 @@ export function openMatrixEditor(dialog,{template,foods,image,onSave,onBack}){
 
  function chooseFood(rowIndex,col){
   const row=rows[rowIndex];
-  const panel=subdialog('Escolher alimento',`<h2>Escolher alimento</h2><label>Buscar no catálogo<input type="search" placeholder="Ex.: frango" autofocus></label>
-   <div class="matrix-food-list"></div><div class="actions">
+  const panel=subdialog('Escolher alimento',`<h2>Escolher alimento</h2>
+   <div class="food-search"></div><div class="actions">
    ${row.ids[col]?'<button type="button" data-clear>Esvaziar célula</button>':''}<button type="button" data-dismiss>Voltar</button></div>`);
-  const input=panel.querySelector('input');
-  const list=panel.querySelector('.matrix-food-list');
-  const taken=new Set(rows.flatMap(item=>item.ids));
+  const taken=new Set(rows.flatMap(item=>item.ids).filter(Boolean));
   taken.delete(row.ids[col]);
-  const update=()=>{
-   const term=fold(input.value.trim());
-   const matches=foods.filter(food=>fold(food.name).includes(term));
-   list.innerHTML=matches.length?matches.slice(0,30).map(food=>`<button type="button" data-choice="${esc(food.id)}" ${taken.has(food.id)?'disabled':''}><img src="${image(food)}" alt="" loading="lazy" referrerpolicy="no-referrer"><span>${esc(food.name)}</span></button>`).join(''):'<p>Nenhum alimento encontrado. Use Alimentos para ampliar o catálogo.</p>';
-  };
+
   function set(id){
    const wasReference=row.reference?.foodId===row.ids[col];
    row.ids[col]=id;
@@ -112,12 +107,21 @@ export function openMatrixEditor(dialog,{template,foods,image,onSave,onBack}){
    dialog.querySelector(`[data-row="${rowIndex}"][data-col="${col}"]`)?.focus();
   }
   panel.querySelector('[data-clear]')?.addEventListener('click',()=>set(null));
-  list.onclick=event=>{
-   const button=event.target.closest('[data-choice]');
-   if(button&&!button.disabled)set(button.dataset.choice);
-  };
-  input.oninput=update;
-  update();
+  const root=panel.querySelector('.food-search');
+  const stop=mountFoodSearch(root,{
+   context:'matrix',
+   foods:()=>foods,
+   hasFood:id=>taken.has(id),
+   onAdd(food){
+    if(taken.has(food.id))return false;
+    const selected=foods.find(item=>item.id===food.id)??onImport(food);
+    if(!selected)return false;
+    set(selected.id);
+    return true;
+   }
+  });
+  panel.addEventListener('close',stop,{once:true});
+  root.querySelector('input[type=search]').focus();
  }
 
  function editReference(index){

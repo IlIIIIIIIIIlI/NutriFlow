@@ -1,6 +1,6 @@
 ## Equivalência por linha da matriz
 
-Crie ou edite uma matriz tocando nas células para escolher alimentos do catálogo. Em **Referência**, escolha um alimento da linha, a quantidade e o nutriente a igualar. A porção da fonte fica selecionada quando disponível. A grade mostra a quantidade de cada opção que entrega o mesmo valor do nutriente escolhido. Opções sem o dado, com valor zero ou que excederiam 2.000 na unidade base ficam sem equivalência.
+Crie ou edite uma matriz tocando nas células para escolher alimentos do catálogo. Se o alimento não estiver salvo, use **Buscar na web** e **Usar na célula**. O alimento fica disponível no catálogo e preenche a célula escolhida. Em **Referência**, escolha um alimento da linha, a quantidade e o nutriente a igualar. A porção da fonte fica selecionada quando disponível. A grade mostra a quantidade de cada opção que entrega o mesmo valor do nutriente escolhido. Opções sem o dado, com valor zero ou que excederiam 2.000 na unidade base ficam sem equivalência.
 
 Ao aplicar, cada opção marcada entra com sua quantidade equivalente. Se marcar duas opções da mesma linha, as duas entram na refeição. Quantidades fixas já salvas são preservadas. As matrizes antigas continuam úteis sem configuração de equivalência.
 

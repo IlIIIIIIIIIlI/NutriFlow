@@ -79,6 +79,9 @@ export function mountFoodSearch(root,{foods,onAdd,hasFood,onMetadata=()=>{},cont
   <p class="muted search-status" role="status"></p><div class="search-web" aria-label="Resultados da web"></div>
   <div class="actions search-pages" hidden><button type="button" data-prev>Anterior</button><button type="button" data-next>Próxima</button></div>
   <small>Dados online: <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener noreferrer">Open Food Facts</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a> / DbCL. Confira a embalagem se precisar verificar lactose.</small>`;
+ const matrix=context==='matrix';
+ const actionLabel=matrix?'Usar na célula':'Adicionar';
+ const addedLabel=matrix?'Já na matriz':context==='meal'?'Na refeição':'No catálogo';
  const form=root.querySelector('form');
  const input=form.elements.query;
  const submit=form.querySelector('button');
@@ -93,7 +96,7 @@ export function mountFoodSearch(root,{foods,onAdd,hasFood,onMetadata=()=>{},cont
  function card(food,code){
   const source=code?productUrl(code):'';
   const existing=hasFood(food.id);
-  const addLabel=existing?(context==='meal'?'Na refeição':'No catálogo'):'Adicionar';
+  const addLabel=existing?addedLabel:actionLabel;
   return `<article class="search-product"><strong>${esc(food.name)}</strong>
     <small class="search-macros">100 ${baseUnit(food)} · ${short(food.kcal,'kcal')} · P ${short(food.p,'g')} · C ${short(food.c,'g')} · G ${short(food.f,'g')}${nutrients.some(([k])=>food[k]===null)?' · Tabela parcial':''}</small>
     ${foodIndicators(food)}
@@ -106,7 +109,9 @@ export function mountFoodSearch(root,{foods,onAdd,hasFood,onMetadata=()=>{},cont
 
  function paint(){
   const term=input.value.trim(), byId=new Map(foods().map(f=>[f.id,f]));
-  const localItems=term.length>=2?[...byId.values()].filter(f=>includes(f.name+' '+(f.off?.code??''),term)).slice(0,8):[];
+  const localItems=term.length>=2||matrix
+   ?[...byId.values()].filter(f=>includes(f.name+' '+(f.off?.code??''),term)).slice(0,matrix?30:8)
+   :[];
   const read=readRecent(localStorage).filter(canUseProduct);
   const recent=read.filter(p=>!term||includes(p.name+' '+p.brand+' '+p.code,term)).slice(0,12);
   const items=new Map();
@@ -118,7 +123,8 @@ export function mountFoodSearch(root,{foods,onAdd,hasFood,onMetadata=()=>{},cont
    const id='off-'+p.code;
    return item(byId.get(id)??toFood(p),p.code);
   }
-  local.innerHTML=localItems.length?`<h3>Meu catálogo</h3><div class="search-stack">${localItems.map(f=>item(f)).join('')}</div>`:'';
+  local.innerHTML=localItems.length?`<h3>Meu catálogo</h3><div class="search-stack">${localItems.map(f=>item(f)).join('')}</div>`:
+   matrix&&term.length>=2?'<p class="muted">Nada no catálogo. Use Buscar na web para procurar no Open Food Facts.</p>':'';
   history.innerHTML=recent.length?`<h3>Recentes</h3><div class="recent-strip" tabindex="0" role="region" aria-label="Recentes com rolagem horizontal">${recent.map(online).join('')}</div>`:'';
   web.innerHTML=results.length?`<h3>Resultados da web</h3><div class="search-stack">${results.map(online).join('')}</div>`:'';
   root.onclick=e=>{
@@ -127,11 +133,11 @@ export function mountFoodSearch(root,{foods,onAdd,hasFood,onMetadata=()=>{},cont
    const selected=items.get(button.dataset.table??button.dataset.addFood);
    if(!selected)return;
    if(button.dataset.table){showTable(selected.food,selected.code&&productUrl(selected.code));return;}
-   if(!onAdd(selected.food))return;
+   if(!onAdd(selected.food)||matrix)return;
    root.querySelectorAll('[data-add-food]').forEach(add=>{
     if(add.dataset.addFood!==selected.food.id)return;
     add.disabled=true;
-    add.textContent=context==='meal'?'✓ Na refeição':'✓ No catálogo';
+    add.textContent='✓ '+addedLabel;
     add.setAttribute('aria-label',add.textContent+': '+selected.food.name);
    });
    status.textContent=selected.food.name+(context==='meal'?' adicionado à refeição.':' adicionado ao catálogo.');
