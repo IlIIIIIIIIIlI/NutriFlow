@@ -1,4 +1,4 @@
-import {searchUrl,normalizeProduct} from './off-data.js';
+import {searchUrl,normalizeProduct,canUseProduct} from './off-data.js';
 export function createClient({fetcher=globalThis.fetch,now=()=>Date.now(),identify=()=>`NutriFlow/1.2 (${globalThis.location?.origin||'local'})`}={}){
  const cache=new Map();const last={name:-Infinity,code:-Infinity};let blockedUntil=0;
  return {async search(query,page=1,brazil=true,signal){
@@ -22,12 +22,12 @@ export function createClient({fetcher=globalThis.fetch,now=()=>Date.now(),identi
      ...p,
      brands:Array.isArray(p.brands)?p.brands.filter(b=>typeof b==='string').map(b=>b.replace(/^[a-z]{2}:/i,'')).join(', '):p.brands,
      countries_tags:p.countries,
-     nutriments:null
+     labels_tags:p.labels_tags??p.labels
     }));
     count=Number.isFinite(data.count)?data.count:0;
    }
    const result={
-    products:products.map(normalizeProduct).filter(Boolean).map(p=>byCode?p:{...p,pending:true,reasons:[]}),
+    products:products.map(normalizeProduct).filter(canUseProduct),
     count,
     hasNext:!byCode&&page<100&&(Number.isFinite(data.page_count)?page<data.page_count:page*12<count)
    };

@@ -45,3 +45,21 @@ dialog label.matrix-choice{display:grid;place-items:center;text-align:center;min
 .matrix-choice:has(:checked){border-color:var(--yellow);background:#353a23}
 .matrix-choice input{width:22px;min-height:22px;accent-color:var(--yellow)}
 .matrix-choice img{width:34px;height:34px;object-fit:contain}
+
+.food-search{margin:16px 0;scroll-margin-top:12px}
+.food-search-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.food-search-form .search-country{grid-column:1/-1;display:flex;align-items:center;gap:8px}
+.food-search-form .search-country input{margin:0}
+.search-stack,.recent-strip{padding:4px;gap:8px;margin-bottom:10px;scrollbar-color:var(--yellow) var(--bg)}
+.search-stack{display:grid;max-height:360px;overflow:auto}
+.recent-strip{display:flex;overflow-x:auto;scroll-snap-type:x proximity}
+.recent-strip .search-product{flex:0 0 min(100%,270px);scroll-snap-align:start}
+.search-product{padding:10px;border:1px solid var(--line);border-radius:12px;min-width:0;overflow-wrap:anywhere}
+.search-macros{display:block;margin:4px 0 8px}
+.search-source{display:inline-flex;align-items:center;min-height:44px;padding:4px 8px}
+.search-pages[hidden]{display:none}
+.nutrition-dialog{height:auto;margin:auto;width:min(500px,94vw);border-radius:16px}
+.nutrition-table{border:2px solid var(--text);margin-bottom:12px;white-space:normal}
+.nutrition-table thead{border-bottom:3px solid var(--text)}
+.nutrition-table :is(td,th):last-child{text-align:right}
+@media(max-width:430px){.food-search-form{grid-template-columns:1fr}.food-search-form button{justify-self:start}}

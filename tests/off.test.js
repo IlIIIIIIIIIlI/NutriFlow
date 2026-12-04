@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {normalizeProduct,toFood,searchUrl,safeImage,validOffMeta} from '../off-data.js';
-import {createClient} from '../off-client.js';import {validate,defaults} from '../core.js';
+import {createClient} from '../off-client.js';import {validate,defaults,total,solve} from '../core.js';
 const sample=(more={})=>({code:'7891234567890',product_name_pt:'Aveia',brands:'Teste',nutrition_data_per:'100g',quantity:'500 g',countries_tags:['en:brazil'],nutriments:{'energy-kcal_100g':380,proteins_100g:12,carbohydrates_100g:62,fat_100g:8},image_front_small_url:'https://images.openfoodfacts.org/images/products/789/123/456/7890/front_pt.1.200.jpg',...more});
 const response=data=>({ok:true,status:200,json:async()=>data});
 test('busca por nome usa Search-a-licious com filtro Brasil e paginação',()=>{
@@ -13,7 +13,7 @@ test('busca por nome usa Search-a-licious com filtro Brasil e paginação',()=>{
 });
 test('código de barras usa consulta direta e preserva zeros',()=>{assert.match(searchUrl('0012345678901'),/product\/0012345678901.json/);assert.throws(()=>searchUrl('a'));});
 test('normalização preserva todos os macros por massa',()=>{const p=normalizeProduct(sample());assert.deepEqual([p.kcal,p.p,p.c,p.f],[380,12,62,8]);assert.deepEqual(p.reasons,[]);assert.ok(p.brazil);});
-test('ausente não vira zero; energia pode vir em kJ',()=>{const a=sample();delete a.nutriments.proteins_100g;assert.ok(normalizeProduct(a).reasons.length);const b=sample();delete b.nutriments['energy-kcal_100g'];b.nutriments['energy-kj_100g']=418.4;assert.ok(Math.abs(normalizeProduct(b).kcal-100)<1e-9);});
+test('ausente não vira zero; energia pode vir em kJ',()=>{const a=sample();delete a.nutriments.proteins_100g;assert.equal(toFood(normalizeProduct(a)).p,null);const b=sample();delete b.nutriments['energy-kcal_100g'];b.nutriments['energy-kj_100g']=418.4;assert.ok(Math.abs(normalizeProduct(b).kcal-100)<1e-9);});
 test('volume bloqueado mesmo com campos terminados em 100g',()=>{for(const quantity of ['1L','200 ml','1 litro'])assert.match(normalizeProduct(sample({quantity})).reasons.join(' '),/volume/);});
 test('base desconhecida e porção em ml são bloqueadas',()=>{assert.ok(normalizeProduct(sample({nutrition_data_per:''})).reasons.length);assert.ok(normalizeProduct(sample({nutrition_data_per:'serving',serving_size:'200 ml'})).reasons.length);assert.equal(normalizeProduct(sample({nutrition_data_per:'serving',serving_size:'30 g'})).reasons.length,0);});
 test('lactose positiva impede adição mesmo com selo contraditório',()=>{const p=sample({labels_tags:['en:lactose-free']});p.nutriments.lactose_100g=3;const n=normalizeProduct(p);assert.throws(()=>toFood(n));assert.ok(n.lactoseLabel);});
@@ -27,20 +27,35 @@ test('produto não encontrado retorna lista vazia',async()=>{const c=createClien
 test('resposta inválida é rejeitada',async()=>{const c=createClient({fetcher:async()=>response({error:'invalid'})});await assert.rejects(c.search('aveia'),/inesperada/);});
 test('valores fracionários reais respeitam a precisão do formulário',()=>{const p=normalizeProduct(sample());p.c=56.66666666667;p.f=7.66666666667;const f=toFood(p);assert.equal(f.c,56.67);assert.equal(f.f,7.67);});
 
-test('busca por nome abre ficha pelo código sem assumir macros',async()=>{
+
+test('busca por nome mantém fichas parciais, omite fichas vazias e valida a massa',async()=>{
  const product=sample();
- const c=createClient({fetcher:async url=>new URL(url).hostname==='search.openfoodfacts.org'
-  ?response({hits:[{...product,brands:['xx:Nutry'],countries:['en:brazil']}],count:25,page_count:3})
-  :response({status:1,product})});
+ const partial={...product,code:'7891234567891',nutriments:{'energy-kcal_100g':90,carbohydrates_100g:22,fiber_100g:2}};
+ const invalid={...product,code:'7891234567898',nutriments:{}};
+ const volume={...product,code:'7891234567899',serving_quantity_unit:'ml'};
+ const ambiguous={...product,code:'7891234567897',quantity:''};
+ const c=createClient({fetcher:async()=>response({
+  hits:[{...product,brands:['xx:Nutry'],countries:['en:brazil']},partial,invalid,volume,ambiguous],count:25,page_count:3
+ })});
  const matches=await c.search('aveia');
  assert.equal(matches.hasNext,true);
+ assert.equal(matches.products.length,2);
  const match=matches.products[0];
- assert.equal(match.pending,true);
- assert.equal(match.kcal,null);
+ assert.equal(typeof match.kcal,'number');
  assert.equal(match.brand,'Nutry');
  assert.equal(match.brazil,true);
- const detail=(await c.search(match.code)).products[0];
- assert.equal(detail.code,match.code);
- assert.equal(detail.pending,undefined);
- assert.equal(typeof detail.kcal,'number');
+ assert.equal(toFood(match).id,'off-'+match.code);
+ const incomplete=toFood(matches.products[1]);
+ assert.deepEqual([incomplete.kcal,incomplete.c,incomplete.p,incomplete.f,incomplete.extra.fiber],[90,22,null,null,2]);
+});
+
+test('backup conserva campos ausentes e totais indicam apenas as somas conhecidas',()=>{
+ const p=sample({nutriments:{'energy-kcal_100g':90,carbohydrates_100g:22,sugars_100g:12}});
+ const food=toFood(normalizeProduct(p));
+ const row={id:food.id,g:50,max:200,fixed:false};
+ const data={version:1,foods:[food],plans:[],current:{id:'a',name:'Dia',goals:defaults,meals:[[row],[],[],[]]}};
+ assert.deepEqual(validate(JSON.parse(JSON.stringify(data))),data);
+ assert.deepEqual(total([row],[food]),{kcal:45,p:0,c:11,f:0,missing:['p','f']});
+ assert.deepEqual(total([{...row,g:0}],[food]),{kcal:0,p:0,c:0,f:0});
+ assert.throws(()=>solve([row],[food],defaults),/Complete energia/);
 });

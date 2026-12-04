@@ -1,63 +1,166 @@
 import {readRecent,rememberRecent} from './recent-foods.js';
-import {createClient} from './off-client.js';import {toFood,productUrl} from './off-data.js';
+import {createClient} from './off-client.js';
+import {canUseProduct,toFood,productUrl,extraNutrients} from './off-data.js';
+
 const client=createClient();
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt=n=>n===null?'—':n.toLocaleString('pt-BR',{maximumFractionDigits:1});
-export function openOnline(dialog,onAdd,hasFood,onClose=()=>{}){
- let page=1,activeQuery='',brazil=true,controller;
- dialog.innerHTML=`<h2>Buscar alimentos online</h2><p>Consulte o Open Food Facts sem baixar a base inteira.</p><form id="off-search-form"><label>Nome, marca ou código de barras<input name="query" id="off-query" required minlength="2" maxlength="100" placeholder="Ex.: aveia ou código de barras"></label><label><input id="off-brazil" type="checkbox" checked> Produtos vendidos no Brasil (busca por nome)</label><button class="primary" id="off-search" type="submit">Buscar</button></form><p class="muted">A busca e as fotos usam internet. Apenas o termo pesquisado é enviado ao serviço; seus planos e metas permanecem no dispositivo.</p><div class="actions"><button type="button" id="off-recent">Recentes (até 300)</button></div><p id="off-status" role="status"></p><div id="off-results"></div><div class="actions"><button id="off-prev" type="button" disabled>Anterior</button><button id="off-next" type="button" disabled>Próxima</button><button id="off-close" type="button">Fechar</button></div><footer>Dados: colaboradores do <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a> / DbCL. Fotos: colaboradores do Open Food Facts, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>. Verifique o rótulo da sua marca.</footer>`;
- const q=s=>dialog.querySelector(s),status=q('#off-status'),results=q('#off-results'),form=q('#off-search-form'),prev=q('#off-prev'),next=q('#off-next'),search=q('#off-search');
+const fmt=n=>n.toLocaleString('pt-BR',{maximumFractionDigits:2});
+const display=(value,unit)=>value==null?'Não informado':fmt(value)+' '+unit;
+const short=(value,unit)=>value==null?'—':fmt(value)+' '+unit;
+const nutrients=[['kcal','Valor energético','kcal'],['c','Carboidratos','g'],['p','Proteínas','g'],['f','Gorduras totais','g']];
+const normalized=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+const includes=(s,q)=>normalized(q.trim()).split(/\s+/).every(term=>normalized(s).includes(term));
+
+function showTable(food,sourceLink){
+ const dialog=document.createElement('dialog');
+ dialog.setAttribute('aria-label','Informação nutricional');
+ dialog.className='nutrition-dialog';
+ dialog.innerHTML=`<h2>Informação nutricional</h2><p>${esc(food.name)}</p>
+  <table class="nutrition-table"><thead><tr><th scope="col">Nutriente</th><th scope="col">Por 100 g</th></tr></thead>
+  <tbody>${[...nutrients,...Object.entries(extraNutrients).map(([key,label])=>[key,label,key==='sodium'?'mg':'g'])].map(([key,label,unit])=>{
+   const value=Object.hasOwn(food,key)?food[key]:food.extra?.[key];
+   return `<tr><th scope="row">${label}</th><td>${display(unit==='mg'&&value!=null?value*1000:value,unit)}</td></tr>`;
+  }).join('')}</tbody></table>
+  <p class="muted">${esc(food.basis)}</p>
+  <p class="muted">${sourceLink?`<a href="${sourceLink}" target="_blank" rel="noopener noreferrer">Fonte: Open Food Facts</a>`:esc(food.source)}</p>
+  <form method="dialog"><button autofocus>Fechar</button></form>`;
+ document.body.append(dialog);
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
  dialog.showModal();
- function onDialogClose(){
-  if(dialog.open&&dialog.contains(form))return;
-  controller?.abort();
-  dialog.removeEventListener('close',onDialogClose);
+}
+
+export function mountFoodSearch(root,{foods,onAdd,hasFood,context='catalog'}){
+ root.innerHTML=`<form class="food-search-form"><label>Buscar alimentos<input type="search" name="query" maxlength="100" placeholder="Ex.: frango, sucrilhos ou código de barras"></label>
+  <button class="primary" type="submit">Buscar na web</button>
+  <label class="search-country"><input type="checkbox" name="brazil" checked> Produtos vendidos no Brasil</label></form>
+  <div class="search-local" aria-label="Resultados do catálogo"></div>
+  <div class="search-history" aria-label="Alimentos recentes"></div>
+  <p class="muted search-status" role="status"></p><div class="search-web" aria-label="Resultados da web"></div>
+  <div class="actions search-pages" hidden><button type="button" data-prev>Anterior</button><button type="button" data-next>Próxima</button></div>
+  <small>Dados online: <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener noreferrer">Open Food Facts</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a> / DbCL. Confira a embalagem se precisar verificar lactose.</small>`;
+ const form=root.querySelector('form');
+ const input=form.elements.query;
+ const submit=form.querySelector('button');
+ const local=root.querySelector('.search-local');
+ const history=root.querySelector('.search-history');
+ const web=root.querySelector('.search-web');
+ const status=root.querySelector('.search-status');
+ const pages=root.querySelector('.search-pages');
+ const prev=pages.querySelector('[data-prev]'),next=pages.querySelector('[data-next]');
+ let controller,page=1,query='',brazil=true,results=[];
+
+ function card(food,code){
+  const source=code?productUrl(code):'';
+  const existing=hasFood(food.id);
+  const addLabel=existing?(context==='meal'?'Na refeição':'No catálogo'):'Adicionar';
+  return `<article class="search-product"><strong>${esc(food.name)}</strong>
+    <small class="search-macros">100 g · ${short(food.kcal,'kcal')} · P ${short(food.p,'g')} · C ${short(food.c,'g')} · G ${short(food.f,'g')}${nutrients.some(([k])=>food[k]===null)?' · Tabela parcial':''}</small>
+    <div class="actions">
+      <button type="button" class="small" data-table="${esc(food.id)}" aria-label="Ver tabela de ${esc(food.name)}">▤ Tabela</button>
+      <button type="button" class="small" data-add-food="${esc(food.id)}" ${existing?'disabled':''} aria-label="${addLabel}: ${esc(food.name)}">＋ ${addLabel}</button>
+      ${source?`<a class="small search-source" href="${source}" target="_blank" rel="noopener noreferrer" aria-label="Ver fonte de ${esc(food.name)}">↗ Fonte</a>`:''}
+    </div></article>`;
  }
- dialog.addEventListener('close',onDialogClose);
- q('#off-close').onclick=()=>{controller?.abort();dialog.close();onClose();};
- function paint(products){
-   results.innerHTML=products.map(p=>`<article class="line"><div class="food"><img src="${esc(p.image||'./assets/food.svg')}" alt="${p.image?'Foto da embalagem':'Ilustração genérica'}" loading="lazy" referrerpolicy="no-referrer"><div class="desc"><h3>${esc(p.name)}</h3><small>${esc(p.brand)} · ${p.code}${p.brazil?' · Brasil':''}</small></div></div>${p.pending?'<p class="muted">Abra a ficha para consultar a tabela nutricional.</p>':`<p>Por 100 g ou 100 ml, conforme rótulo: ${fmt(p.kcal)} kcal · P ${fmt(p.p)} · C ${fmt(p.c)} · G ${fmt(p.f)}</p><p class="muted">${p.lactoseLabel?'Cadastro com selo sem lactose; confirme no rótulo.':'Ausência de lactose não confirmada.'}</p>${p.reasons.length?`<p class="notice">${p.reasons.map(esc).join(' ')}</p>`:''}`}<div class="actions"><button type="button" data-off-${p.pending?'detail':'add'}="${p.code}" ${hasFood('off-'+p.code)||p.reasons.length?'disabled':''}>${hasFood('off-'+p.code)?'Já adicionado':p.pending?'Ver tabela nutricional':'Revisar e adicionar'}</button><span class="muted" role="status"></span><a href="${productUrl(p.code)}" target="_blank" rel="noopener">Ver fonte e foto</a></div></article>`).join('');
-   results.querySelectorAll('img').forEach(img=>img.addEventListener('error',()=>{img.src='./assets/food.svg';img.alt='Imagem indisponível; ilustração genérica';},{once:true}));
-   results.onclick=async e=>{
-    const button=e.target.closest('[data-off-add],[data-off-detail]');
-    if(!button||button.disabled)return;
-    const index=products.findIndex(p=>p.code===(button.dataset.offAdd||button.dataset.offDetail));
-    const product=products[index];
-    if(!product)return;
-    if(!product.pending){dialog.close();onAdd(toFood(product));return;}
-    controller?.abort();
-    const current=new AbortController();
-    controller=current;
-    const message=button.nextElementSibling;
-    button.disabled=true;
-    message.textContent='Carregando ficha…';
-    try{
-     const response=await client.search(product.code,1,false,current.signal);
-     if(current.signal.aborted||!button.isConnected||!dialog.open)return;
-     const detail=response.products.find(p=>p.code===product.code);
-     if(!detail){message.textContent='Ficha não encontrada.';return;}
-     products[index]=detail;
-     try{rememberRecent(localStorage,[detail]);}catch{status.textContent='Não foi possível salvar os recentes.';}
-     paint(products);
-     results.querySelector('[data-off-add="'+detail.code+'"]')?.focus();
-    }catch(error){
-     if(!current.signal.aborted)message.textContent=error.message;
-    }finally{button.disabled=false;if(current.signal.aborted&&button.isConnected)message.textContent='';}
-   };
+
+ function paint(){
+  const term=input.value.trim(), byId=new Map(foods().map(f=>[f.id,f]));
+  const localItems=term.length>=2?[...byId.values()].filter(f=>includes(f.name+' '+(f.off?.code??''),term)).slice(0,8):[];
+  const read=readRecent(localStorage).filter(canUseProduct);
+  const recent=read.filter(p=>!term||includes(p.name+' '+p.brand+' '+p.code,term)).slice(0,12);
+  const items=new Map();
+  function item(food,code=food.off?.code){
+   items.set(food.id,{food,code});
+   return card(food,code);
+  }
+  function online(p){
+   const id='off-'+p.code;
+   return item(byId.get(id)??toFood(p),p.code);
+  }
+  local.innerHTML=localItems.length?`<h3>Meu catálogo</h3><div class="search-stack">${localItems.map(f=>item(f)).join('')}</div>`:'';
+  history.innerHTML=recent.length?`<h3>Recentes</h3><div class="recent-strip" tabindex="0" role="region" aria-label="Recentes com rolagem horizontal">${recent.map(online).join('')}</div>`:'';
+  web.innerHTML=results.length?`<h3>Resultados da web</h3><div class="search-stack">${results.map(online).join('')}</div>`:'';
+  root.onclick=e=>{
+   const button=e.target.closest('[data-table],[data-add-food]');
+   if(!button||button.disabled)return;
+   const selected=items.get(button.dataset.table??button.dataset.addFood);
+   if(!selected)return;
+   if(button.dataset.table){showTable(selected.food,selected.code&&productUrl(selected.code));return;}
+   if(!onAdd(selected.food))return;
+   root.querySelectorAll('[data-add-food]').forEach(add=>{
+    if(add.dataset.addFood!==selected.food.id)return;
+    add.disabled=true;
+    add.textContent=context==='meal'?'✓ Na refeição':'✓ No catálogo';
+    add.setAttribute('aria-label',add.textContent+': '+selected.food.name);
+   });
+   status.textContent=selected.food.name+(context==='meal'?' adicionado à refeição.':' adicionado ao catálogo.');
+  };
  }
- q('#off-recent').onclick=()=>{controller?.abort();search.disabled=false;prev.disabled=true;next.disabled=true;const products=readRecent(localStorage);status.textContent=products.length+' produtos recentes salvos neste dispositivo. Fotos exigem internet.';paint(products);};
+
  async function run(requestedPage){
-  controller?.abort();controller=new AbortController();const current=controller;
-  search.disabled=true;prev.disabled=true;next.disabled=true;results.innerHTML='';status.textContent='Buscando…';
+  controller?.abort();
+  const active=new AbortController();
+  controller=active;
+  const previousDisabled=prev.disabled,nextDisabled=next.disabled;
+  submit.disabled=true;
+  prev.disabled=true;
+  next.disabled=true;
+  status.textContent='Buscando na web…';
   try{
-   const data=await client.search(activeQuery,requestedPage,brazil,current.signal);if(!dialog.open||!form.isConnected||current.signal.aborted)return;
-   page=requestedPage;status.textContent=data.products.length?`${data.count.toLocaleString('pt-BR')} resultados informados pelo serviço · página ${page}`:'Nenhum produto encontrado. Tente outro nome ou código de barras.';
-   try{rememberRecent(localStorage,data.products);}catch{status.textContent+=' · Não foi possível salvar os recentes.';}
-   paint([...data.products]);
-   prev.disabled=page===1;next.disabled=!data.hasNext;
-  }catch(error){if(error.name!=='AbortError'&&dialog.open)status.textContent=error.message;}
-  finally{if(dialog.open&&!current.signal.aborted)search.disabled=false;}
+   const data=await client.search(query,requestedPage,brazil,active.signal);
+   if(active.signal.aborted||!root.isConnected)return;
+   page=requestedPage;
+   results=data.products;
+   try{rememberRecent(localStorage,results);}catch{}
+   paint();
+   status.textContent=results.length?`Página ${page} · ${results.length} com dados por 100 g`:'Nenhum produto com dados por 100 g nesta página.';
+   pages.hidden=page===1&&!data.hasNext;
+   prev.disabled=page<=1;
+   next.disabled=!data.hasNext;
+  }catch(error){
+   if(!active.signal.aborted&&root.isConnected){
+    status.textContent=error.message;
+    prev.disabled=previousDisabled;
+    next.disabled=nextDisabled;
+   }
+  }finally{
+   if(!active.signal.aborted)submit.disabled=false;
+  }
  }
- form.onsubmit=e=>{e.preventDefault();e.stopPropagation();activeQuery=q('#off-query').value.trim();brazil=q('#off-brazil').checked;run(1);};
- prev.onclick=()=>run(page-1);next.onclick=()=>run(page+1);
+
+ form.onsubmit=e=>{
+  e.preventDefault();
+  const term=input.value.trim(), filter=form.elements.brazil.checked;
+  if(term.length<2){status.textContent='Digite ao menos dois caracteres.';return;}
+  if(term!==query||filter!==brazil){
+   results=[];page=1;pages.hidden=true;prev.disabled=true;next.disabled=true;paint();
+  }
+  query=term;brazil=filter;
+  run(1);
+ };
+ input.oninput=()=>{
+  controller?.abort();
+  submit.disabled=false;
+  results=[];
+  page=1;
+  pages.hidden=true;
+  status.textContent='';
+  paint();
+ };
+ prev.onclick=()=>run(page-1);
+ next.onclick=()=>run(page+1);
+ paint();
+ return ()=>controller?.abort();
+}
+
+export function openOnline(dialog,options){
+ dialog.innerHTML='<h2>Buscar alimentos</h2><div class="food-search"></div><button type="button" data-action="close">Fechar</button>';
+ const root=dialog.querySelector('.food-search');
+ const stop=mountFoodSearch(root,options);
+ function onClose(){
+  if(dialog.open&&root.isConnected)return;
+  stop();
+  dialog.removeEventListener('close',onClose);
+ }
+ dialog.addEventListener('close',onClose);
+ dialog.showModal();
 }
