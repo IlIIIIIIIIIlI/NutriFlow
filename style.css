@@ -79,3 +79,27 @@ dialog label.matrix-choice{display:grid;place-items:center;text-align:center;min
 .food-indicator-help li{margin:6px 0}.food-indicator-help svg{vertical-align:middle}
 .nutrition-table td{text-align:right}
 @media(max-width:480px){.nutrition-table :is(th,td){padding:7px 5px;font-size:13px}}
+
+.food-card-actions{display:flex;gap:6px;flex-shrink:0}
+.food-card-actions .icon-button{display:grid;place-items:center;width:44px;height:44px;padding:8px}
+.food-card-actions svg{width:19px;height:19px}
+.plan-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.plan-grid>.empty{grid-column:1/-1}
+.plan-tile{display:flex;flex-direction:column;text-align:left;padding:0;overflow:hidden;min-width:0;background:var(--card)}
+.plan-tile img{width:100%;height:clamp(64px,14vw,145px);object-fit:cover}
+.plan-tile-body{display:grid;gap:3px;padding:10px;overflow-wrap:anywhere}
+.plan-tile-body strong{font-size:clamp(.82rem,2.4vw,1.14rem);line-height:1.3}
+.plan-tile-body small{font-size:clamp(.68rem,2vw,.83rem)}
+.plan-preview-header{display:flex;align-items:start;justify-content:space-between;gap:10px;padding:0}
+.plan-preview-header h2{margin-top:0;overflow-wrap:anywhere}
+.plan-preview-list{display:grid;gap:12px}
+.plan-preview-meal{overflow:hidden;border:1px solid var(--line);border-radius:13px;background:var(--bg)}
+.plan-preview-cover{position:relative;isolation:isolate;min-height:76px;display:flex;align-items:end;padding:12px}
+.plan-preview-cover::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#10120fe8,#10120f38)}
+.plan-preview-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.plan-preview-cover h3{display:flex;align-items:center;gap:7px}
+.plan-preview-cover svg{width:20px;height:20px}
+.plan-preview-meal>.line,.plan-preview-meal>.empty{padding:8px 12px;margin:0}
+.plan-preview-meal>.line strong{flex-shrink:0}
+.plan-preview-actions{margin-top:14px}
+@media(max-width:430px){.plan-grid{gap:6px}.plan-tile-body{padding:6px}}

@@ -1,10 +1,11 @@
+import {createClient} from './off-client.js';
 import {labelInfoFor} from './food-labels.js';
 import {baseUnit,preferredMeasure,validMeasure} from './measures.js';
 import {matrixPresets,matrixRows,validMatrix,applyTemplate,portionGrams} from './templates.js';
 import {activeMeal,mealTypes,defaultMeals,mealShares,prepIndices,addMeal,removeMeal,restoreMeal,MAX_MEALS} from './meals.js';
 import {icon,mealImage} from './meal-ui.js';
 import {openOnline,mountFoodSearch,foodIndicators} from './off-ui.js';
-import {safeImage,productUrl} from './off-data.js';
+import {safeImage,productUrl,refreshedFood} from './off-data.js';
 import {foods as seed} from './foods.js';
 import {defaults,keys,total,target,equivalent,solve,suggestDay,hasPartialFood,validate,upgradeState} from './core.js';
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -13,6 +14,8 @@ const fresh=()=>({id:uid(),name:'Meu plano',goals:{...defaults},...defaultMeals(
 let state={version:2,foods:structuredClone(seed),current:fresh(),plans:[]},storageBroken=false;
 try{const raw=localStorage.getItem('nutriflow-v2')??localStorage.getItem('nutriflow-v1');if(raw)state=upgradeState(JSON.parse(raw));}catch{storageBroken=true;}
 state.templates??=[];
+const refreshClient=createClient();
+let pendingRefresh=null;
 let foodDraft=null,removedMeal=null,stopMealSearch;
 let view='day',meal=0,mode='manual',scope='meal',query='',group='all',report=null;
 function save(){if(storageBroken){toast('Armazenamento indisponível ou inválido. Exporte seus dados; os dados anteriores foram preservados.');return;}try{localStorage.setItem('nutriflow-v2',JSON.stringify(state));}catch{toast('Não foi possível salvar. Exporte um backup JSON.');}}
@@ -32,7 +35,10 @@ function rowList(rows){return rows.length?rows.map(r=>{const f=state.foods.find(
 function mealBanner(i){const m=state.current.mealConfig[i],share=mealShares(state.current.mealConfig)[i];return `<article class="meal-banner ${(view==='builder'&&meal===i)||(view==='day'&&activeMeal(state.current.mealConfig)===i)?'selected':''}"><img class="meal-photo" src="${mealImage(m.kind)}" alt="" loading="lazy"><button class="meal-open" data-editmeal="${i}" aria-label="Montar ${esc(m.name)}"><span class="meal-symbol">${icon(m.kind)}</span><span class="meal-title"><strong>${esc(m.name)}</strong><small>${m.time?esc(m.time)+' · ':''}${state.current.meals[i].length} alimento(s) · ${fmt(share*100)}% da meta</small></span></button><div class="meal-controls"><button class="icon-button" data-mealsettings="${i}" aria-label="Editar refeição ${esc(m.name)}" title="Editar refeição">${icon('edit')}</button><button class="icon-button remove-meal" data-deletemeal="${i}" aria-label="Remover refeição ${esc(m.name)}" title="Remover refeição" ${state.current.meals.length===1?'disabled':''}>${icon('trash')}</button></div></article>`;}
 function undoMealNotice(){return removedMeal&&removedMeal.planId===state.current.id?`<div class="notice undo-row"><span>Refeição removida do rascunho.</span><button data-action="undomeal">Desfazer</button></div>`:'';}
 function day(){const t=total(allRows(),state.foods);return head('PLANEJAMENTO ALIMENTAR','Seu dia, em equilíbrio.',`${esc(state.current.name)} · ${state.current.meals.length} refeições, no seu ritmo.`,`<button data-action="goals">Editar metas</button>`)+summary(t,state.current.goals)+`<section class="card hero"><div class="row"><div><h2>Prepare uma vez. Organize o dia.</h2><p class="muted">Veja os ingredientes de almoço e janta, respeitando a base de cada alimento.</p></div><button class="primary" data-action="prep" ${prepIndices(state.current).length?'':'disabled'}>Ver preparo</button></div></section>${undoMealNotice()}<div class="day-meal-scroll" tabindex="0" role="region" aria-label="Refeições do dia">${state.current.meals.map((rows,i)=>`<article class="card daily-meal">${mealBanner(i)}${rowList(rows)}<div class="chip">${macros(total(rows,state.foods))}</div></article>`).join('')}</div><footer>Totais planejados, não registro de consumo. Siga a base de cada alimento: cru/seco, parte comestível ou industrializado como vendido. Todos os macros de cada alimento entram na soma.</footer>`;}
-function catalog(){const filtered=state.foods.filter(f=>f.name.toLowerCase().includes(query.toLowerCase())&&(group==='all'||f.group===group));return head('SUA BASE ALIMENTAR','Conheça suas porções.','Composição por 100 g ou 100 mL · referências editáveis',`<div class="actions"><button class="primary" data-action="online">Buscar online</button><button data-action="newfood">Novo alimento</button></div>`)+`<div class="toolbar"><label>Buscar alimento<input id="search" placeholder="Ex.: arroz, frango…" value="${esc(query)}"></label><label>Categoria<select id="group">${[['all','Todos'],['p','Proteínas'],['c','Carboidratos'],['f','Gorduras'],['fruit','Frutas']].map(([v,n])=>`<option value="${v}" ${v===group?'selected':''}>${n}</option>`).join('')}</select></label><button data-action="matrix">Matriz de equivalências</button></div><div class="cards">${filtered.map(f=>`<article class="card"><div class="food"><img src="${image(f)}" alt="${f.off?'Foto do produto':'Ilustração de alimento'}" referrerpolicy="no-referrer" loading="lazy"><div class="desc"><h3>${esc(f.name)}</h3><small>${esc(f.basis)}</small></div></div><div class="chips"><span class="chip">${fmt(f.kcal)} kcal${keys.some(k=>f[k]===null)?' · Tabela parcial':''}</span><span class="chip">P ${fmt(f.p)}</span><span class="chip">C ${fmt(f.c)}</span><span class="chip">G ${fmt(f.f)}</span></div>${foodIndicators(f)}<div class="row"><small>${esc(f.source)}${f.off?`<br><a href="${productUrl(f.off.code)}" target="_blank" rel="noopener">Fonte e créditos da foto</a> · Foto OFF / CC BY-SA 3.0`: ''}</small><button class="small" data-food="${f.id}">Editar</button></div></article>`).join('')}</div><p class="notice">Industrializados: confirme a declaração “sem lactose” e substitua os valores pelo rótulo da sua marca. A proteína vegetal inicial é apenas um exemplo editável.</p>`;}
+function catalog(){const filtered=state.foods.filter(f=>f.name.toLowerCase().includes(query.toLowerCase())&&(group==='all'||f.group===group));return head('SUA BASE ALIMENTAR','Conheça suas porções.','Composição por 100 g ou 100 mL · referências editáveis',`<div class="actions"><button class="primary" data-action="online">Buscar online</button><button data-action="newfood">Novo alimento</button></div>`)+`<div class="toolbar"><label>Buscar alimento<input id="search" placeholder="Ex.: arroz, frango…" value="${esc(query)}"></label><label>Categoria<select id="group">${[['all','Todos'],['p','Proteínas'],['c','Carboidratos'],['f','Gorduras'],['fruit','Frutas']].map(([v,n])=>`<option value="${v}" ${v===group?'selected':''}>${n}</option>`).join('')}</select></label><button data-action="matrix">Matriz de equivalências</button></div><div class="cards">${filtered.map(f=>`<article class="card"><div class="food"><img src="${image(f)}" alt="${f.off?'Foto do produto':'Ilustração de alimento'}" referrerpolicy="no-referrer" loading="lazy"><div class="desc"><h3>${esc(f.name)}</h3><small>${esc(f.basis)}</small></div></div><div class="chips"><span class="chip">${fmt(f.kcal)} kcal${keys.some(k=>f[k]===null)?' · Tabela parcial':''}</span><span class="chip">P ${fmt(f.p)}</span><span class="chip">C ${fmt(f.c)}</span><span class="chip">G ${fmt(f.f)}</span></div>${foodIndicators(f)}<div class="row"><small>${esc(f.source)}${f.off?`<br><a href="${productUrl(f.off.code)}" target="_blank" rel="noopener">Fonte e créditos da foto</a> · Foto OFF / CC BY-SA 3.0`: ''}</small><div class="food-card-actions">
+ ${f.off?`<button type="button" class="icon-button" data-refreshfood="${f.id}" aria-label="Atualizar ${esc(f.name)} pelo Open Food Facts" title="Atualizar pelo Open Food Facts">${icon('refresh')}</button>`:''}
+ <button type="button" class="icon-button" data-food="${f.id}" aria-label="Editar ${esc(f.name)}" title="Editar alimento">${icon('edit')}</button>
+ </div></div></article>`).join('')}</div><p class="notice">Industrializados: confirme a declaração “sem lactose” e substitua os valores pelo rótulo da sua marca. A proteína vegetal inicial é apenas um exemplo editável.</p>`;}
 function quantityFields(row,food){
  const base=baseUnit(food),measure=preferredMeasure(food);
  return `<div class="portion-slider">
@@ -44,7 +50,68 @@ function quantityFields(row,food){
  <label>Limite (${base})<input type="number" min="0.1" max="2000" step="0.1" data-max="${row.id}" value="${row.max}"></label>`;
 }
 function builder(){const ids=indices(),rows=ids.flatMap(i=>state.current.meals[i]),goal=target(state.current.goals,ids,state.current.mealConfig);return head('DO SEU JEITO','Criar cardápio','Organize as refeições do seu dia.',`<div class="actions"><button data-action="templates">Minhas matrizes</button><button class="primary add-meal" data-action="addmeal" ${state.current.meals.length>=MAX_MEALS?'disabled':''}>${icon('plus')}<span>Adicionar refeição</span></button></div>`)+`<section class="meal-banners" aria-label="Refeições do cardápio">${state.current.meals.map((_,i)=>mealBanner(i)).join('')}</section>${undoMealNotice()}<p class="muted meal-hint">Toque em um banner para montar a refeição. Ao adicionar ou remover, as metas são redistribuídas; os pesos dos alimentos não mudam.</p>`+`<div id="meal-editor" tabindex="-1" class="toolbar"><label>Visualização<select id="scope"><option value="meal" ${scope==='meal'?'selected':''}>Por refeição</option><option value="day" ${scope==='day'?'selected':''}>Dia inteiro</option><option value="prep" ${scope==='prep'?'selected':''} ${prepIndices(state.current).length?'':'disabled'}>Preparo almoço + janta</option></select></label><label>Refeição para editar<select id="meal">${state.current.mealConfig.map((m,i)=>`<option value="${i}" ${meal===i?'selected':''}>${esc(m.name)}</option>`).join('')}</select></label><label>Modo<select id="mode">${[['manual','Manual'],['auto','Automático'],['hybrid','Híbrido · fixar quantidades']].map(([v,n])=>`<option value="${v}" ${mode===v?'selected':''}>${n}</option>`).join('')}</select></label></div>`+`<section id="live-meal-summary">${summary(total(rows,state.foods),goal)}</section><section class="card"><h2>Total do dia</h2><div id="live-day-summary">${macros(total(allRows(),state.foods))}</div><p class="muted">Atualizado automaticamente ao ajustar porções.</p><button data-action="daytotals">Ver totais e metas do dia</button> <button class="primary" data-action="suggestday" ${allRows().some(r=>!r.fixed)?'':'disabled'}>Sugerir porções do dia</button></section>`+`<div class="card"><div class="row"><div><h2>${esc(state.current.mealConfig[meal].name)}</h2><small>Limite automático na unidade base de cada alimento.</small></div><button data-action="templates">Matriz de alimentos</button></div><section id="meal-search" class="food-search" aria-label="Adicionar alimentos"></section>${state.current.meals[meal].map(r=>{const f=state.foods.find(f=>f.id===r.id);return `<div class="quantity line"><div class="name"><strong>${esc(f.name)}</strong><br><small>${esc(f.basis)}<br>${macros(total([r],state.foods))}</small></div>${quantityFields(r,f)}<label><input type="checkbox" data-fixed="${r.id}" ${r.fixed?'checked':''}> Fixo</label><button class="small remove" data-remove="${r.id}">Remover</button></div>`;}).join('')||'<p class="empty">Nenhum alimento adicionado a esta refeição.</p>'}<p class="muted">Manual: você define os pesos. Automático: ajusta todos os selecionados. Híbrido: respeita os marcados como fixos. O cálculo pode atribuir zero a um alimento.</p><div class="actions"><button class="primary" data-action="calculate" ${mode==='manual'?'disabled':''}>Calcular ${scope==='meal'?'refeição':scope==='prep'?'almoço e janta':'dia inteiro'}</button><button data-action="saveplan">Salvar plano</button></div></div>${report?`<div id="calculation-report" class="notice" role="status">${esc(report)}</div>`:''}${scope!=='meal'?`<section class="card"><h2>${scope==='prep'?'Lista de preparo · almoço + janta':'Lista do dia inteiro'}</h2>${rowList(aggregate(ids))}<p class="muted">Soma das quantidades na base indicada em cada alimento. Para dividir uma receita pronta, use a proporção dos ingredientes destinada a cada refeição; não há conversão automática para peso cozido.</p></section>`:''}`;}
-function plans(){return head('PARA OS PRÓXIMOS DIAS','Seus planos, sempre à mão.','Salvos neste navegador. Exporte um backup para levar a outro dispositivo.',`<button class="primary" data-action="saveplan">Salvar plano atual</button>`)+`<div class="card"><h3>Em edição: ${esc(state.current.name)}</h3><p class="muted">Alterações são guardadas automaticamente como rascunho. Use “Salvar plano” para atualizar a versão da biblioteca.</p><div class="actions"><button data-action="newplan">Novo plano vazio</button><button data-action="export">Exportar JSON</button><button data-action="import">Importar JSON</button><input type="file" id="importfile" accept="application/json,.json" hidden></div></div><div class="cards">${state.plans.map(p=>`<article class="card"><h3>${esc(p.name)}</h3><p class="muted">${macros(total(p.meals.flat(),state.foods))}</p><div class="actions"><button data-load="${p.id}">Editar / reutilizar</button><button data-duplicate="${p.id}">Duplicar</button><button data-delete="${p.id}">Excluir</button></div></article>`).join('')||'<p class="empty">Sua biblioteca está vazia. Monte uma refeição e salve seu primeiro plano.</p>'}</div>`;}
+function plans(){
+ return head('PARA OS PRÓXIMOS DIAS','Meus Planos','Toque em um plano para ver as refeições.',`<button class="primary" data-action="saveplan">Salvar plano atual</button>`)+
+ `<div class="card"><h3>Em edição: ${esc(state.current.name)}</h3>
+ <div class="actions"><button data-action="newplan">Novo plano vazio</button><button data-action="export">Exportar JSON</button><button data-action="import">Importar JSON</button><input type="file" id="importfile" accept="application/json,.json" hidden></div></div>
+ <section class="plan-grid" aria-label="Planos salvos">${state.plans.map(plan=>{
+  const values=total(plan.meals.flat(),state.foods);
+  const populated=plan.meals.reduce((count,rows)=>count+Number(rows.length>0),0);
+  const cover=plan.mealConfig[plan.meals.findIndex(rows=>rows.length)]??plan.mealConfig[0];
+  return `<button type="button" class="plan-tile" data-preview="${esc(plan.id)}">
+    <img src="${mealImage(cover.kind)}" alt="" loading="lazy">
+    <span class="plan-tile-body"><strong>${esc(plan.name)}</strong><small>${populated} / ${plan.meals.length} refeições</small>
+    <small>${values.missing?.includes('kcal')?'≥ ':''}${fmt(values.kcal)} kcal</small></span>
+  </button>`;
+ }).join('')||'<p class="empty">Sua biblioteca está vazia.</p>'}</section>`;
+}
+function previewPlan(plan){
+ const values=total(plan.meals.flat(),state.foods);
+ modal(`<div class="plan-preview" aria-labelledby="plan-preview-title">
+ <header class="plan-preview-header"><div><h2 id="plan-preview-title">${esc(plan.name)}</h2><p class="muted">${macros(values)}</p></div>
+ <button type="button" data-action="close" aria-label="Fechar plano">✕</button></header>
+ <div class="plan-preview-list">
+ ${plan.mealConfig.map((config,index)=>{
+  const rows=plan.meals[index];
+  return `<section class="plan-preview-meal">
+   <div class="plan-preview-cover"><img src="${mealImage(config.kind)}" alt="" loading="lazy">
+    <div><h3>${icon(config.kind)} ${esc(config.name)}</h3>${config.time?`<small>${esc(config.time)}</small>`:''}</div>
+   </div>
+   ${rowList(rows)}
+  </section>`;
+ }).join('')}
+ </div><div class="actions plan-preview-actions">
+  <button class="primary" data-load="${esc(plan.id)}">Editar / reutilizar</button>
+  <button data-duplicate="${esc(plan.id)}">Duplicar</button>
+  <button class="danger" data-delete="${esc(plan.id)}">Excluir</button>
+ </div></div>`);
+}
+
+async function previewFoodRefresh(saved){
+ const dialog=$('#dialog');
+ const controller=new AbortController();
+ pendingRefresh=null;
+ modal(`<h2>Atualizar alimento</h2><p>${esc(saved.name)}</p><p id="food-refresh-status" role="status">Consultando Open Food Facts…</p><button type="button" data-action="close">Cancelar</button>`);
+ const status=$('#food-refresh-status');
+ const close=()=>controller.abort();
+ dialog.addEventListener('close',close,{once:true});
+ try{
+  const data=await refreshClient.search(saved.off.code,1,false,controller.signal,{refresh:true});
+  if(!dialog.open||!status.isConnected)return;
+  const candidate=refreshedFood(saved,data.products[0]);
+  pendingRefresh={saved,candidate};
+  const value=(food,key)=>food[key]===null?'—':fmt(food[key])+' '+unit(key);
+  dialog.innerHTML=`<h2>Restaurar dados da fonte</h2><p>${esc(candidate.name)}</p>
+   <table class="nutrition-table"><thead><tr><th scope="col">Por 100 ${baseUnit(candidate)}</th><th scope="col">Salvo</th><th scope="col">Open Food Facts</th></tr></thead>
+   <tbody>${keys.map(key=>`<tr><th scope="row">${labels[key]}</th><td>${value(saved,key)}</td><td>${value(candidate,key)}</td></tr>`).join('')}</tbody></table>
+   <p class="muted">A ficha voltará aos dados da fonte. Os planos que usam o alimento serão recalculados com as quantidades já salvas.</p>
+   <div class="actions"><button type="button" class="primary" data-action="confirmfoodrefresh">Restaurar da fonte</button><button type="button" data-action="close">Cancelar</button></div>`;
+  dialog.querySelector('[data-action=close]').focus();
+ }catch(error){
+  if(dialog.open&&status.isConnected&&!controller.signal.aborted)status.textContent=error.message;
+ }finally{dialog.removeEventListener('close',close);}
+}
+
 function render(keepSearch=false){
  meal=Math.max(0,Math.min(meal,state.current.meals.length-1));
  if(scope==='prep'&&!prepIndices(state.current).length)scope='meal';
@@ -141,13 +208,23 @@ function matrixPicker(t){
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.view){view=d.view;render();window.scrollTo(0,0);if(view==='foods')openOnline($('#dialog'),foodSearchOptions(false));return;}
  if(d.editmeal!==undefined){meal=+d.editmeal;view='builder';scope='meal';report=null;render();$('#meal-search')?.scrollIntoView({block:'start'});return;}
+ if(d.refreshfood){
+  const food=state.foods.find(f=>f.id===d.refreshfood);
+  if(food?.off)previewFoodRefresh(food);
+  return;
+ }
+ if(d.preview){
+  const plan=state.plans.find(p=>p.id===d.preview);
+  if(plan)previewPlan(plan);
+  return;
+ }
  if(d.food){editFood(d.food);return;}
  if(d.remove){state.current.meals[meal]=state.current.meals[meal].filter(r=>r.id!==d.remove);report=null;save();render();return;}
- if(d.load){state.current=structuredClone(state.plans.find(p=>p.id===d.load));meal=0;removedMeal=null;save();view='builder';report=null;render();toast('Plano aberto como rascunho para editar e reutilizar.');return;}
- if(d.duplicate){if(state.plans.length>=100)return toast('Limite de 100 planos.');const p=structuredClone(state.plans.find(p=>p.id===d.duplicate));p.id=uid();p.name=(p.name+' (cópia)').slice(0,100);state.plans.push(p);save();render();return;}
- if(d.delete){if(confirm('Excluir este plano da biblioteca?')){state.plans=state.plans.filter(p=>p.id!==d.delete);save();render();}return;}
+ if(d.load){$('#dialog').close();state.current=structuredClone(state.plans.find(p=>p.id===d.load));meal=0;removedMeal=null;save();view='builder';report=null;render();toast('Plano aberto como rascunho para editar e reutilizar.');return;}
+ if(d.duplicate){if(state.plans.length>=100)return toast('Limite de 100 planos.');const p=structuredClone(state.plans.find(p=>p.id===d.duplicate));p.id=uid();p.name=(p.name+' (cópia)').slice(0,100);state.plans.push(p);$('#dialog').close();save();render();return;}
+ if(d.delete){if(confirm('Excluir este plano da biblioteca?')){state.plans=state.plans.filter(p=>p.id!==d.delete);$('#dialog').close();save();render();}return;}
  if(d.mealsettings!==undefined){mealForm(+d.mealsettings);return;}
- if(d.deletemeal!==undefined){const i=+d.deletemeal;if(state.current.meals.length<=1)return toast('Mantenha pelo menos uma refeição.');modal(`<form id="removemealform" data-index="${i}"><h2>Remover ${esc(state.current.mealConfig[i].name)}?</h2><p>Esta refeição e seus ${m.time?esc(m.time)+' · ':''}${state.current.meals[i].length} alimento(s) sairão do rascunho. As outras refeições serão mantidas. Você poderá desfazer a última remoção enquanto estiver neste plano.</p><div class="actions"><button class="danger">Remover refeição</button>${closeButton}</div></form>`);return;}
+ if(d.deletemeal!==undefined){const i=+d.deletemeal;if(state.current.meals.length<=1)return toast('Mantenha pelo menos uma refeição.');modal(`<form id="removemealform" data-index="${i}"><h2>Remover ${esc(state.current.mealConfig[i].name)}?</h2><p>Esta refeição e seus ${state.current.meals[i].length} alimento(s) sairão do rascunho. As outras refeições serão mantidas. Você poderá desfazer a última remoção enquanto estiver neste plano.</p><div class="actions"><button class="danger">Remover refeição</button>${closeButton}</div></form>`);return;}
  if(d.templateedit){templateForm(d.templateedit);return;}
  if(d.templatecopy){if(state.templates.length>=100)return toast('Limite de 100 matrizes.');const t=structuredClone(state.templates.find(t=>t.id===d.templatecopy));t.id=uid();t.name=(t.name+' (cópia)').slice(0,100);state.templates.push(t);save();templateList();return;}
  if(d.templatedelete){if(confirm('Excluir esta matriz? Refeições já montadas serão preservadas.')){state.templates=state.templates.filter(t=>t.id!==d.templatedelete);save();templateList();}return;}
@@ -179,7 +256,19 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 
  if(action==='addmeal')mealForm();
  if(action==='undomeal'&&removedMeal){try{meal=restoreMeal(state.current,removedMeal.item);removedMeal=null;report=null;save();render();}catch(error){toast(error.message);}}
- if(action==='close')$('#dialog').close();
+ if(action==='close'){pendingRefresh=null;$('#dialog').close();}
+ if(action==='confirmfoodrefresh'&&pendingRefresh){
+  const {saved,candidate}=pendingRefresh;
+  pendingRefresh=null;
+  const index=state.foods.indexOf(saved);
+  if(index<0){$('#dialog').close();return toast('A ficha mudou. Abra a atualização novamente.');}
+  state.foods[index]=candidate;
+  report=null;
+  save();
+  $('#dialog').close();
+  render();
+  toast('Alimento atualizado pelo Open Food Facts.');
+ }
  if(action==='newfood')editFood();
  if(action==='online')openOnline($('#dialog'),foodSearchOptions(false));
  if(action==='prep'){view='builder';scope='prep';meal=prepIndices(state.current)[0]??0;render();$('#meal-editor')?.scrollIntoView({block:'start',behavior:'smooth'});}

@@ -1,16 +1,16 @@
 import {searchUrl,normalizeProduct,canUseProduct} from './off-data.js';
 export function createClient({fetcher=globalThis.fetch,now=()=>Date.now(),identify=()=>`NutriFlow/1.2 (${globalThis.location?.origin||'local'})`}={}){
  const cache=new Map();const last={name:-Infinity,code:-Infinity};let blockedUntil=0;
- return {async search(query,page=1,brazil=true,signal){
+ return {async search(query,page=1,brazil=true,signal,{refresh=false}={}){
   const byCode=/^\d{8,14}$/.test(query.trim());
   const kind=byCode?'code':'name';
-  const url=searchUrl(query,page,brazil),time=now(),hit=cache.get(url);if(hit&&time-hit.time<300000)return hit.result;
+  const url=searchUrl(query,page,brazil),time=now(),hit=cache.get(url);if(!refresh&&hit&&time-hit.time<300000)return hit.result;
   const wait=Math.max(blockedUntil-time,(byCode?650:6500)-(time-last[kind]));if(wait>0)throw Error(`Aguarde ${Math.ceil(wait/1000)} segundos antes de consultar novamente.`);
   last[kind]=time;const controller=new AbortController(),abort=()=>controller.abort();
   if(signal?.aborted)throw new DOMException('Cancelado','AbortError');signal?.addEventListener('abort',abort,{once:true});
   const timer=setTimeout(()=>controller.abort(),15000);
   try{
-   const response=await fetcher(url,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer',headers:{'X-User-Agent':identify()}});
+   const response=await fetcher(url,{signal:controller.signal,credentials:'omit',...(refresh?{cache:'no-store'}:{}),referrerPolicy:'no-referrer',headers:{'X-User-Agent':identify()}});
    if(response.status===429){blockedUntil=now()+60000;throw Error('Limite de consultas atingido. Aguarde um minuto.');}
    if(byCode&&response.status===404)return {products:[],count:0,hasNext:false};
    if(!response.ok)throw Error('O Open Food Facts está indisponível. Tente novamente mais tarde.');

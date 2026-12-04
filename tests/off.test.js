@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {normalizeProduct,toFood,searchUrl,safeImage,validOffMeta} from '../off-data.js';
+import {normalizeProduct,toFood,refreshedFood,searchUrl,safeImage,validOffMeta} from '../off-data.js';
 import {createClient} from '../off-client.js';import {validate,defaults,total,solve} from '../core.js';
 const sample=(more={})=>({code:'7891234567890',product_name_pt:'Aveia',brands:'Teste',nutrition_data_per:'100g',quantity:'500 g',countries_tags:['en:brazil'],nutriments:{'energy-kcal_100g':380,proteins_100g:12,carbohydrates_100g:62,fat_100g:8},image_front_small_url:'https://images.openfoodfacts.org/images/products/789/123/456/7890/front_pt.1.200.jpg',...more});
 const response=data=>({ok:true,status:200,json:async()=>data});
@@ -92,4 +92,28 @@ test('indicadores desconhecidos e porções com peso contraditório ficam ausent
   nova_group:0,nutriscore_grade:'unknown',nutrient_levels:{sugars:'moderate'}});
  assert.deepEqual(normalizeProduct(raw).labelInfo,{});
  assert.equal(toFood(normalizeProduct(raw)).labelInfo,undefined);
+});
+
+test('restaurar usa ficha nova mantendo a referência do plano e rejeita mudança de base',()=>{
+ const source=normalizeProduct(sample());
+ const saved={...toFood(source),id:'custom-id',name:'Nome editado',p:99};
+ const fresh=refreshedFood(saved,source);
+ assert.equal(fresh.id,saved.id);
+ assert.equal(fresh.p,12);
+ assert.equal(saved.p,99);
+ assert.throws(()=>refreshedFood(saved,{...source,amountBase:'mL'}),/unidade da fonte mudou/);
+ assert.throws(()=>refreshedFood(saved,null),/não retornou/);
+});
+test('atualização ignora cache do cliente e solicita dados novos',async()=>{
+ let calls=0,now=0,networkCache;
+ const c=createClient({now:()=>now,fetcher:async(url,options)=>{
+  calls++;
+  networkCache=options.cache;
+  return response({status:1,product:sample()});
+ }});
+ await c.search('7891234567890');
+ now=700;
+ await c.search('7891234567890',1,false,undefined,{refresh:true});
+ assert.equal(calls,2);
+ assert.equal(networkCache,'no-store');
 });

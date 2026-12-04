@@ -59,3 +59,10 @@ export function canUseProduct(p){
  const values=['kcal','p','c','f'].map(key=>number(p[key],key==='kcal'?1000:100));
  return values.some(value=>value!==null)||Object.keys(cleanExtra(p.extra)).length>0;
 }
+
+export function refreshedFood(saved,product){
+ if(!saved.off||product?.code!==saved.off.code)throw Error('O Open Food Facts não retornou uma ficha utilizável para este produto.');
+ const fresh=toFood(product);
+ if(baseUnit(fresh)!==baseUnit(saved))throw Error('A unidade da fonte mudou. A ficha salva foi mantida para preservar as quantidades dos planos.');
+ return {...fresh,id:saved.id};
+}

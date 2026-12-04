@@ -1,3 +1,9 @@
+## Atualizar alimentos e visualizar planos
+
+Em **Alimentos**, o lápis abre a edição. Nos produtos do Open Food Facts, o botão de atualizar consulta a ficha pelo código e mostra os valores salvos ao lado dos atuais. Confirme em **Restaurar da fonte** para substituir os dados editados. Os planos conservam as quantidades e recalculam os totais.
+
+Em **Meus Planos**, toque em um dos cartões da grade de três colunas para abrir a prévia com as refeições, ingredientes e quantidades. A prévia também oferece editar, duplicar e excluir.
+
 ## Medidas da fonte
 
 O NutriFlow sugere ovo médio sem casca para o ovo do catálogo inicial (50 g de referência, TBCA BRC0012J). Para produtos online, aproveita medidas descritas no rótulo, como três quadradinhos em 25 g. Quando só há um peso ou volume, usa gramas ou mililitros, conforme a base da tabela. A medida apresentada pode ser editada em **Alimentos**. Não há conversão entre massa e volume.
