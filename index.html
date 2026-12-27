@@ -1,3 +1,33 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#10120f"><meta name="description" content="Planeje suas refeições, acompanhe macros e prepare seu dia. Offline e no seu dispositivo."><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./assets/icon.svg"><link rel="stylesheet" href="./style.css"><title>NutriFlow • Seu dia, em equilíbrio</title></head>
-<body><header><a class="brand" href="#day"><span class="logo">n<span>f</span></span>NutriFlow<span class="badge">LOCAL</span></a><span id="network" class="muted"></span></header><main id="app"></main><nav aria-label="Navegação principal"><button data-view="day">◉<span>Meu Dia</span></button><button data-view="builder">＋<span>Montar Refeições</span></button><button data-view="foods">▦<span>Alimentos</span></button><button data-view="plans">▤<span>Meus Planos</span></button><small id="app-version" class="app-version"></small></nav><div id="toast" role="status" aria-live="polite"></div><dialog id="dialog"></dialog><script type="module" src="./app.js"></script></body></html>
+<html lang="pt-BR">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+ <meta name="theme-color" content="#0F3B2C">
+ <meta name="description" content="Monte cardápios escolhendo opções das suas matrizes de alimentos e acompanhe a soma de energia, proteínas, carboidratos e gorduras. Offline e no seu dispositivo.">
+ <link rel="manifest" href="./manifest.webmanifest">
+ <link rel="icon" href="./assets/icon.svg">
+ <link rel="stylesheet" href="./style.css">
+ <title>NutriFlow</title>
+</head>
+<body>
+ <a class="skip" href="#app">Pular para o conteúdo</a>
+ <header class="topbar">
+  <div class="topbar-inner">
+   <a class="brand" href="#cardapio"><span data-icon="brand"></span>NutriFlow</a>
+   <nav class="nav" aria-label="Principal">
+    <a href="#cardapio" data-view="builder"><span data-icon="menu"></span>Cardápio</a>
+    <a href="#matrizes" data-view="matrices"><span data-icon="matrix"></span>Matrizes</a>
+    <a href="#dia" data-view="day"><span data-icon="day"></span>Meu dia</a>
+    <a href="#alimentos" data-view="foods"><span data-icon="foods"></span>Alimentos</a>
+    <a href="#planos" data-view="plans"><span data-icon="plans"></span>Planos</a>
+   </nav>
+   <p class="tag" id="network" role="status" hidden><span data-icon="offline"></span>Offline</p>
+  </div>
+ </header>
+ <main id="app" tabindex="-1"></main>
+ <footer class="footer"><span>Dados salvos só neste navegador</span><span id="app-version"></span></footer>
+ <p class="sr" role="status" id="live"></p>
+ <script type="module" src="./app.js"></script>
+</body>
+</html>
