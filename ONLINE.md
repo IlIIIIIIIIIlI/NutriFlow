@@ -1,13 +1,14 @@
-# NutriFlow 1.2 — consulta online
+# Consulta online ao Open Food Facts
 
-O botão **Alimentos → Buscar online** consulta a API do Open Food Facts sem baixar os arquivos do Hugging Face ou qualquer base inteira. O catálogo original e seus planos continuam funcionando.
+Em **Alimentos**, o botão **Buscar na web** consulta a API do Open Food Facts sem baixar a base inteira. A mesma busca aparece ao incluir um alimento na refeição e ao escolher opções de uma matriz. Digitar filtra apenas o que já está no aparelho; a consulta só sai quando você toca no botão.
 
 ## Como usar
 
 1. Busque por nome/marca (pelo menos 2 caracteres) ou código de barras de 8 a 14 dígitos.
 2. Por padrão, a busca por nome filtra produtos vendidos no Brasil. A busca por código é mundial, já que identifica um produto específico.
-3. A lista mostra energia e macros por 100 g ou 100 mL. Use **Tabela**, **Adicionar** ou **Fonte** em cada resultado. No editor de refeições, Adicionar inclui o alimento na refeição e salva uma cópia no catálogo. O formulário de edição salva sem caixa de confirmação. Confira o rótulo quando precisar verificar a lactose.
-4. O produto salvo fica em Alimentos e pode ser selecionado em Montar Refeições. Metas e cálculos não são enviados ao Open Food Facts. Não há cadastro ou chave de API no app.
+3. A lista mostra energia e macros por 100 g ou 100 mL. Cada resultado permite ver a tabela nutricional, abrir a fonte e guardar o alimento: **Salvar** no catálogo, **Adicionar** à refeição ou **Usar** na matriz. Nos dois últimos casos, uma cópia também fica no catálogo. No celular, esses botões mostram só o ícone, e o endereço da fonte fica dentro da tabela.
+4. O produto salvo aparece em **Alimentos** e pode ser usado em refeições e matrizes. Confira o rótulo quando precisar verificar a lactose. Metas e cálculos não são enviados ao Open Food Facts. Não há cadastro ou chave de API no app.
+5. Os últimos 300 produtos vistos ficam em **produtos vistos na web**, no fim da busca. Esse histórico é um cache separado: não acompanha o backup e pode ser descartado sem afetar catálogo ou planos.
 
 ## Internet e offline
 
@@ -15,7 +16,7 @@ Buscas e fotos precisam de internet. Os alimentos salvos são persistidos no `lo
 
 Os planos e cálculos com alimentos salvos funcionam offline. Fotos remotas não são incluídas no cache obrigatório: se não carregarem, aparece a ilustração genérica local. A integração não faz download em massa e não envia planos, metas ou quantidades ao serviço. As consultas enviam o termo/código, filtros e identificação do app; conexões externas também expõem ao provedor o IP usual da conexão.
 
-O service worker guarda os novos módulos locais. Versão de cache: `v13-food-indicators-1`. Após atualizar/publicar, feche todas as abas/janelas do NutriFlow e reabra para ativar a nova versão. Caminhos locais relativos continuam compatíveis com GitHub Pages em subdiretório. Não é necessário backend.
+O service worker guarda os módulos locais, com o número de `version.js` no nome do cache. Após atualizar ou publicar, feche todas as abas do NutriFlow e reabra para ativar a nova versão. Caminhos locais relativos continuam compatíveis com GitHub Pages em subdiretório. Não é necessário backend.
 
 ## Qualidade dos dados
 
@@ -25,7 +26,7 @@ O service worker guarda os novos módulos locais. Versão de cache: `v13-food-in
 - Produtos com base de volume confirmada são calculados em mL. Cadastros com unidade ambígua ou contraditória são bloqueados, sem converter volume em massa.
 - O sufixo `_100g` da API pode representar 100 mL. Há verificações da unidade, quantidade e porção. Uma medida explícita, como “3 quadrados (25 g)”, permite calcular a quantidade por unidade. Um peso ou volume sem nome de medida mantém g ou mL.
 - Lactose informada acima de zero impede importação; selo “sem lactose” não sobrescreve valor contraditório.
-- Produtos entram na condição **como vendidos**, sem conversão para cru. Todos os nutrientes importados são arredondados a duas casas decimais para compatibilidade com o formulário.
+- Produtos entram na condição **como vendidos**, sem conversão para cru. Todos os nutrientes importados são arredondados a duas casas decimais para compatibilidade com o formulário. Em **Alimentos**, o botão de atualizar compara a ficha salva com a atual antes de restaurar.
 - Limites pessoais existentes permanecem: 300 alimentos, 100 planos e backup de até 2 MB. Backups antigos continuam válidos; os novos preservam metadados OFF.
 
 ## Conexão e limites

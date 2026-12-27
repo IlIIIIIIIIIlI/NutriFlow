@@ -12,7 +12,40 @@ const rows=[
  ['peanuts','Amendoim','f',544,27.2,20.3,43.9,60,'Grão cru, sem casca','TACO #557'],
  ['egg','Ovo inteiro','p',143,13,1.6,8.9,200,'Cru, pesado sem casca','TACO #489'],
  ['oil','Azeite de oliva','f',884,0,0,100,35,'Como vendido, pesar em gramas','TACO #260'],
- ['plantprotein','Proteína vegetal em pó','p',380,75,10,4.4,60,'Pó seco; confirmar rótulo sem lactose','Exemplo de rótulo: editar antes de usar']
+ ['plantprotein','Proteína vegetal em pó','p',380,75,10,4.4,60,'Pó seco; confirmar rótulo sem lactose','Exemplo de rótulo: editar antes de usar'],
+ // Opções das matrizes iniciais. Sem laticínios: o app é usado em dietas sem lactose.
+ ['beef','Patinho bovino','p',133,21.7,0,4.5,250,'Cru, sem gordura','TACO #376'],
+ ['pork','Lombo de porco','p',176,22.6,0,8.8,250,'Cru','TACO #433'],
+ ['hake','Merluza','p',89,16.6,0,2,300,'Filé cru','TACO #302'],
+ ['salmon','Salmão','p',170,19.3,0,9.7,250,'Cru, sem pele','TACO #316'],
+ ['tuna','Atum em conserva','p',166,26.2,0,6,170,'Conserva em óleo','TACO #277'],
+ ['tofu','Tofu','p',64,6.6,2.1,4,300,'Como vendido','TACO #584'],
+ ['bread','Pão francês','c',300,8,58.6,3.1,150,'Como vendido','TACO #53',{label:'unidade',amount:50}],
+ ['wholebread','Pão integral','c',253,9.4,49.9,3.7,150,'De forma; confirmar rótulo sem lactose','TACO #52',{label:'fatia',amount:25}],
+ ['cornmeal','Farinha de milho','c',351,7.2,79.1,1.5,120,'Amarela, seca (cuscuz)','TACO #33'],
+ ['pasta','Macarrão','c',371,10,77.9,1.3,150,'Cru / seco','TACO #40'],
+ ['potato','Batata-inglesa','c',64,1.8,14.7,0,500,'Crua, parte comestível','TACO #92'],
+ ['sweetpotato','Batata-doce','c',118,1.3,28.2,.1,400,'Crua, parte comestível','TACO #89'],
+ ['cassava','Mandioca','c',151,1.1,36.2,.3,300,'Crua, parte comestível','TACO #130'],
+ ['blackbeans','Feijão preto','c',324,21.3,58.8,1.2,140,'Cru / seco','TACO #568'],
+ ['lentils','Lentilha','c',339,23.2,62,.8,140,'Crua / seca','TACO #578'],
+ ['apple','Maçã Fuji','fruit',56,.3,15.2,0,300,'Crua, com casca','TACO #222'],
+ ['papaya','Mamão papaia','fruit',40,.5,10.4,.1,400,'Cru, parte comestível','TACO #226'],
+ ['orange','Laranja-pera','fruit',37,1,8.9,.1,400,'Crua, parte comestível','TACO #214'],
+ ['strawberry','Morango','fruit',30,.9,6.8,.3,350,'Cru','TACO #239'],
+ ['carrot','Cenoura','veg',34,1.3,7.7,.2,250,'Crua','TACO #110'],
+ ['broccoli','Brócolis','veg',25,3.6,4,.3,250,'Cru','TACO #101'],
+ ['zucchini','Abobrinha','veg',19,1.1,4.3,.1,300,'Italiana, crua','TACO #71'],
+ ['tomato','Tomate','veg',15,1.1,3.1,.2,250,'Cru, com semente','TACO #157'],
+ ['beet','Beterraba','veg',49,1.9,11.1,.1,200,'Crua','TACO #98'],
+ ['lettuce','Alface crespa','veg',11,1.3,1.7,.2,100,'Crua','TACO #78'],
+ ['kale','Couve-manteiga','veg',27,2.9,4.3,.5,150,'Crua','TACO #115'],
+ ['arugula','Rúcula','veg',13,1.8,2.2,.1,100,'Crua','TACO #152'],
+ ['spinach','Espinafre','veg',16,2,2.6,.2,150,'Cru','TACO #119'],
+ ['cashew','Castanha-de-caju','f',570,18.5,29.1,46.3,60,'Torrada e salgada','TACO #588'],
+ ['brazilnut','Castanha-do-brasil','f',643,14.5,15.1,63.5,40,'Crua','TACO #589']
 ];
-export const foods=rows.map(([id,name,group,kcal,p,c,f,max,basis,source])=>({id,name,group,kcal,p,c,f,max,basis,source}));
+export const foods=rows.map(([id,name,group,kcal,p,c,f,max,basis,source,measure])=>
+ ({id,name,group,kcal,p,c,f,max,basis,source,...(measure?{measure:{...measure,source:'manual'}}:{})}));
 
+export const foodGroups={p:'Proteínas',c:'Carboidratos',fruit:'Frutas',veg:'Vegetais',f:'Gorduras'};
